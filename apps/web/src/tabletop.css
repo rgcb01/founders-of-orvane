@@ -246,3 +246,9 @@
 .construction-tray .tray-cost>span{display:inline-flex;align-items:center;gap:1px;font-size:inherit}
 .construction-tray .tray-cost svg{width:12px;height:12px}
 .construction-tray .tray-cost .missing-cost{color:#ff9a8a}
+
+/* Keep individual resource cards tangible without adding another panel. */
+.in-match>.match-dock>.fan-hand .fan-card{transition:transform 150ms cubic-bezier(.2,.75,.25,1),box-shadow 150ms,border-color 150ms;box-shadow:0 2px 0 #ac9670,0 5px 9px #091d247a;border-color:#ddcaa1}
+.in-match>.match-dock>.fan-hand .fan-card.highlighted{border-color:#f6d89a;box-shadow:0 2px 0 #ac9670,0 9px 16px #071b2490}
+.in-match>.match-dock>.fan-hand .fan-card.raised{outline:2px solid #eacb8a;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.in-match>.match-dock>.fan-hand .fan-card{transition:none}}
