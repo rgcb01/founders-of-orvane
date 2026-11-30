@@ -246,3 +246,37 @@
 .construction-tray .tray-cost>span{display:inline-flex;align-items:center;gap:1px;font-size:inherit}
 .construction-tray .tray-cost svg{width:12px;height:12px}
 .construction-tray .tray-cost .missing-cost{color:#ff9a8a}
+
+/* Keep individual resource cards tangible without adding another panel. */
+.in-match>.match-dock>.fan-hand .fan-card{transition:transform 150ms cubic-bezier(.2,.75,.25,1),box-shadow 150ms,border-color 150ms;box-shadow:0 2px 0 #ac9670,0 5px 9px #091d247a;border-color:#ddcaa1}
+.in-match>.match-dock>.fan-hand .fan-card.highlighted{border-color:#f6d89a;box-shadow:0 2px 0 #ac9670,0 9px 16px #071b2490}
+.in-match>.match-dock>.fan-hand .fan-card.raised{outline:2px solid #eacb8a;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.in-match>.match-dock>.fan-hand .fan-card{transition:none}}
+
+/* Stationary button hitbox; only its non-interactive surface moves. */
+.in-match .fan-hand .fan-card,.in-match .fan-hand .fan-card:hover,.in-match .fan-hand .fan-card.raised,.in-match .fan-hand .fan-card.highlighted{background:none;border:0;box-shadow:none;outline:none;overflow:visible;padding:0;transition:none}
+.in-match .fan-hand .fan-card-surface{display:block;position:absolute;inset:0;pointer-events:none;border:1px solid #ddcaa1;border-radius:6px;box-shadow:0 2px 0 #ac9670,0 5px 9px #091d247a;transition:transform 150ms cubic-bezier(.2,.75,.25,1),box-shadow 150ms}
+.in-match .fan-hand .highlighted .fan-card-surface{border-color:#f6d89a;box-shadow:0 2px 0 #ac9670,0 9px 16px #071b2490}
+.in-match .fan-hand .raised .fan-card-surface,.in-match .fan-hand .fan-card:focus-visible .fan-card-surface{outline:2px solid #eacb8a;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.in-match .fan-hand .fan-card-surface{transition:none}}
+
+/* Resource transfers follow a shallow arc and arrive without abrupt disappearance. */
+.card-flight{animation-timing-function:linear;transform-origin:center;border:1px solid #dfc99f;box-shadow:0 2px 0 #a68f69,0 5px 12px #0005}
+.card-spend{animation-fill-mode:both}
+@keyframes orvane-card-gain{
+ 0%{transform:translate(-50%,-50%) scale(.55) rotate(-10deg);opacity:0;animation-timing-function:ease-out}
+ 15%{opacity:1}
+ 48%{transform:translate(calc(-50% + var(--mx)),calc(-50% + var(--my))) scale(.9) rotate(var(--tilt));opacity:1;animation-timing-function:ease-in}
+ 88%{opacity:1}
+ 100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.8) rotate(0deg);opacity:0}
+}
+@keyframes orvane-card-spend{
+ 0%{transform:translate(-50%,-50%) scale(.95);opacity:0;animation-timing-function:ease-out}
+ 8%{opacity:1}
+ 48%{transform:translate(calc(-50% + var(--mx)),calc(-50% + var(--my))) scale(.8) rotate(var(--tilt));opacity:1;animation-timing-function:ease-in}
+ 82%{opacity:1}
+ 100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.35) rotate(10deg);opacity:0}
+}
+/* Keep the button position invariant even under legacy hover rules. */
+.in-match>.match-dock>.fan-hand .fan-card,.in-match>.match-dock>.fan-hand .fan-card:hover{top:25px}
+@media(min-width:1000px) and (min-height:600px){.in-match>.match-dock>.fan-hand:not(.stacked-hand) .fan-card,.in-match>.match-dock>.fan-hand:not(.stacked-hand) .fan-card:hover{top:28px}}
