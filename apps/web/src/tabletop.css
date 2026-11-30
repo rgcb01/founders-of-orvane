@@ -252,3 +252,10 @@
 .in-match>.match-dock>.fan-hand .fan-card.highlighted{border-color:#f6d89a;box-shadow:0 2px 0 #ac9670,0 9px 16px #071b2490}
 .in-match>.match-dock>.fan-hand .fan-card.raised{outline:2px solid #eacb8a;outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.in-match>.match-dock>.fan-hand .fan-card{transition:none}}
+
+/* Stationary button hitbox; only its non-interactive surface moves. */
+.in-match .fan-hand .fan-card,.in-match .fan-hand .fan-card:hover,.in-match .fan-hand .fan-card.raised,.in-match .fan-hand .fan-card.highlighted{background:none;border:0;box-shadow:none;outline:none;overflow:visible;padding:0;transition:none}
+.in-match .fan-hand .fan-card-surface{display:block;position:absolute;inset:0;pointer-events:none;border:1px solid #ddcaa1;border-radius:6px;box-shadow:0 2px 0 #ac9670,0 5px 9px #091d247a;transition:transform 150ms cubic-bezier(.2,.75,.25,1),box-shadow 150ms}
+.in-match .fan-hand .highlighted .fan-card-surface{border-color:#f6d89a;box-shadow:0 2px 0 #ac9670,0 9px 16px #071b2490}
+.in-match .fan-hand .raised .fan-card-surface,.in-match .fan-hand .fan-card:focus-visible .fan-card-surface{outline:2px solid #eacb8a;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.in-match .fan-hand .fan-card-surface{transition:none}}
