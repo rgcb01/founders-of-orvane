@@ -39,6 +39,17 @@ try {
   assert.equal(await page.getByRole('button',{name:/Begin game/}).count(),0);
   if(mode.startsWith('panels')){
    assert.equal(await page.locator('.fan-card').count(),25,'individual resource cards by default');
+   if(mode==='panels-desktop'){
+    const card=page.locator('.fan-card').last(),rect=await card.boundingBox();
+    await page.mouse.move(rect.x+rect.width*.75,rect.y+rect.height*.85);
+    await page.waitForTimeout(350);
+    assert.ok(await card.evaluate(el=>el.classList.contains('highlighted')),'stationary pointer keeps card highlighted');
+    const after=await card.boundingBox();
+    assert.equal(after.y,rect.y,'card hitbox stays stationary');
+    await page.mouse.click(rect.x+rect.width*.75,rect.y+rect.height*.85);
+    assert.equal(await card.getAttribute('aria-pressed'),'true');
+    await page.mouse.move(0,0);
+   }
    const reserve=page.getByRole('region',{name:'Construction pieces'});
    assert.equal(await reserve.getByRole('button').count(),3);
    assert.equal(await page.getByRole('button',{name:'Build',exact:true}).count(),0);
