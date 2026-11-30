@@ -22,7 +22,12 @@ export function IncomeFlights({event,svg,points,duration,spendPoint,camera3D}:{e
      const to=target.getBoundingClientRect();
      const x=Math.max(16,Math.min(window.innerWidth-16,from.x)),y=Math.max(16,Math.min(window.innerHeight-16,from.y));
      const tx=to.x+to.width/2,ty=to.y+to.height/2,spend=event.kind==='spend';
-     for(let i=0;i<f.count;i++){const delay=Math.min(duration*.35,i*65);result.push({resource:f.resource,style:{left:spend?tx:x,top:spend?ty:y,'--dx':(spend?x-tx:tx-x)+'px','--dy':(spend?y-ty:ty-y)+'px',animationDelay:delay+'ms',animationDuration:(duration-delay)+'ms'} as CSSProperties});}
+     const dx=spend?x-tx:tx-x,dy=spend?y-ty:ty-y;
+     for(let i=0;i<f.count;i++){
+      const delay=Math.min(duration*.32,result.length*45);
+      const arc=Math.min(90,Math.max(18,Math.hypot(dx,dy)*.16));
+      result.push({resource:f.resource,style:{left:spend?tx:x,top:spend?ty:y,'--dx':dx+'px','--dy':dy+'px','--mx':dx*.48+'px','--my':(dy*.48-arc)+'px','--tilt':((i%3-1)*8)+'deg',animationDelay:delay+'ms',animationDuration:(duration-delay)+'ms'} as CSSProperties});
+     }
    }
    setItems(result);
  },[event,svg,points,duration,spendPoint?.x,spendPoint?.y,camera3D]);
