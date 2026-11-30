@@ -278,5 +278,5 @@
  100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.35) rotate(10deg);opacity:0}
 }
 /* Keep the button position invariant even under legacy hover rules. */
-.in-match>.match-dock>.fan-hand .fan-card:hover{top:25px}
-@media(min-width:781px){.in-match>.match-dock>.fan-hand .fan-card:hover{top:28px}}
+.in-match>.match-dock>.fan-hand .fan-card,.in-match>.match-dock>.fan-hand .fan-card:hover{top:25px}
+@media(min-width:1000px) and (min-height:600px){.in-match>.match-dock>.fan-hand:not(.stacked-hand) .fan-card,.in-match>.match-dock>.fan-hand:not(.stacked-hand) .fan-card:hover{top:28px}}
