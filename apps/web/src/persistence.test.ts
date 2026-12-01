@@ -1,10 +1,19 @@
 import {EMPTY_METRICS} from './matchMetrics';
 import {describe,it,expect} from 'vitest';
-import {generateBoard,createSetup,applySetup,activePlayer,legalSettlements,legalRoads,startGame,applyGame,emptyResources,type GameState,type PlayerCount} from '@orvane/engine';
+import {BASE_SCENARIO_ID,generateBoard,createSetup,applySetup,activePlayer,legalSettlements,legalRoads,startGame,applyGame,emptyResources,type GameState,type PlayerCount} from '@orvane/engine';
 import {saveMatch,readLibrary,removeMatch,validateSave,latestUnfinished,soloStats,DEFAULT_PREFS,SAVE_KEY,type SavedMatch,type Store} from './persistence';
 const storage=():Store=>{const values=new Map<string,string>();return {getItem:k=>values.get(k)??null,setItem:(k,v)=>{values.set(k,v);}};};
 function fixture(count:PlayerCount=4){const seed='save-test',size=count<=4?'standard':'extended',board=generateBoard(seed,size);let setup=createSetup(board,count);while(setup.phase!=='complete'){const playerId=activePlayer(setup)!;setup=applySetup(board,setup,{kind:'settlement',playerId,id:legalSettlements(board,setup)[0]});setup=applySetup(board,setup,{kind:'road',playerId,id:legalRoads(board,setup)[0]});}const game=startGame(board,setup,()=>.5);const match:SavedMatch={schema:1,id:'one',createdAt:1,updatedAt:2,seed,size,preferences:{...DEFAULT_PREFS,count},setup,game,activity:[],attempts:{turn:1,count:0}};return {board,match,game};}
 describe('local persistence',()=>{
+ it('round trips explicit classic scenario and rejects unavailable or unknown scenarios',()=>{
+  const {match}=fixture(),store=storage();
+  expect(validateSave(match)).toBe(true);
+  const explicit={...match,scenario:BASE_SCENARIO_ID};
+  saveMatch(store,explicit);expect(readLibrary(store).matches[0]).toEqual(explicit);
+  for(const scenario of ['uncharted-seas-v1','base-v2',null]){
+   expect(validateSave({...match,scenario})).toBe(false);
+  }
+ });
  it('round trips a complete match and resumes a legal action without changing deck or resources',()=>{const {board,match,game}=fixture(),store=storage();saveMatch(store,match);const restored=readLibrary(store).matches[0];expect(restored).toEqual(match);expect(applyGame(board,restored.game!,{kind:'roll',playerId:game.active,dice:[3,4]})).toEqual(applyGame(board,game,{kind:'roll',playerId:game.active,dice:[3,4]}));});
  it('saves partially completed initial placement',()=>{const {board,match}=fixture();const s=createSetup(board,4);const next=applySetup(board,s,{kind:'settlement',playerId:0,id:legalSettlements(board,s)[0]});const store=storage();const partial={...match,setup:next,game:null};expect(validateSave(partial)).toBe(true);saveMatch(store,partial);expect(readLibrary(store).matches[0]).toEqual(partial);});
  it('persists optional guided progress without breaking legacy saves',()=>{

@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
-import {botPersonality,PERSONALITIES,RESOURCES,COSTS,legalBuilds,playerScore,VICTORY_TARGET,type Board,type GameState,type SetupState,type BuildKind,type Resources,type Resource} from '@orvane/engine';
+import {EXPANSIONS,botPersonality,PERSONALITIES,RESOURCES,COSTS,legalBuilds,playerScore,VICTORY_TARGET,type Board,type GameState,type SetupState,type BuildKind,type Resources,type Resource} from '@orvane/engine';
 import {resourceName} from './resources';
 import {ResourceIcon,ResourceFace} from './ResourceArt';
 import {BuildingArt,RoadArt} from './PieceArt';
@@ -116,5 +116,5 @@ export function HomeMenu({onPlay,onGuide,onSettings,onExpansions,onContinue,onSa
    </div><p className="home-bottom">✦ OFFLINE FIRST · NO ACCOUNT REQUIRED · EVERY ISLAND IS UNIQUE ✦</p></div>
  </section>;
 }
-export function ExpansionRoadmap(){return <section className="panel expansion-roadmap"><h2>🌍 Planned expansions</h2>{[['⛵','Uncharted Seas'],['🏰','Crowns & Knights'],['🐪','Trade & Tribes'],['🏴‍☠️','Beyond the Horizon'],['🌍','Grand Campaign']].map(([icon,title])=><div key={title}><span>{icon}</span><strong>{title}</strong><small>Planned</small></div>)}<p className="muted">The base game is the current playable mode. Online is optional.</p></section>;}
+export function ExpansionRoadmap(){return <section className="panel expansion-roadmap"><h2>🌍 Expansions</h2>{EXPANSIONS.map(e=><div key={e.id}><span>{e.icon}</span><strong>{e.title}</strong><small>{e.status==='playable'?'Playable':e.status==='in-development'?'In development':'Planned'}</small></div>)}<p className="muted">The classic island remains playable independently. Uncharted Seas is not playable yet. Online is optional.</p></section>;}
 
