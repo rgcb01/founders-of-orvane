@@ -44,3 +44,11 @@ Vertices and edges have reciprocal tile incidence and stable coordinate IDs. Cla
 These helpers return terrain domains, not complete legal build actions. Harbors, ship costs/inventory/occupancy, scenario setup and victory, bot strategy, and maritime rendering are not implemented here. The maritime scenario remains unavailable for play or save loading. Map sizes and land distribution are provisional design choices for the first scenario, not final balance decisions.
 
 Automated tests cover 60 seed/size combinations, repeatability, connectivity, island separation, terrain/token inventories, red-token placement, reciprocal topology and domain separation. CI is required before merging.
+
+## 2.0.3 — Ship construction
+
+The maritime construction module introduces a serializable ship piece (owner and edge ID), a 15-piece reserve per player independent of roads, and a cost of one lumber and one wool. These are provisional balance values.
+
+A paid ship action is legal only during the active player's action window, with no outstanding offer, sufficient resources and an available piece. A ship occupies one vacant coast or sea edge and must extend an owned settlement/city or ship chain. Opponent buildings block continuation through their vertex. A bare road is not a ship anchor; coast edges cannot hold both a ship and a road. The reducer returns resources to the bank and leaves the input state unchanged.
+
+This module is isolated from the classic match reducer and is not yet a complete maritime game. Initial placement, ship relocation, mixed-route scoring, overseas settlement, scenario save validation, bots and UI remain future milestones. The next milestone establishes the mixed route graph and longest-route rules.
