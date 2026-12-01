@@ -112,3 +112,5 @@ export * from './development';
 export * from './victory';
 
 export * from './bot';
+
+export * from './scenarios';
