@@ -1,6 +1,6 @@
 import {StrictMode,useMemo,useRef,useState,useEffect,useLayoutEffect,type KeyboardEvent,type PointerEvent} from 'react';
 import {createRoot} from 'react-dom/client';
-import {generateBoard,tilePosition,vertexPosition,type BoardSize,type Terrain,createSetup,activePlayer,legalSettlements,legalRoads,applySetup,type PlayerCount,type SetupState,startGame,applyGame,legalBuilds,robberVictims,rollDice,RESOURCES,type GameState,type BuildKind,freeRoadSites,playerScore,chooseFirstPlayer,decisionPlayer,type Difficulty} from '@orvane/engine';
+import {generateBoard,generateScenarioBoard,BASE_SCENARIO_ID,tilePosition,vertexPosition,type BoardSize,type Terrain,createSetup,activePlayer,legalSettlements,legalRoads,applySetup,type PlayerCount,type SetupState,startGame,applyGame,legalBuilds,robberVictims,rollDice,RESOURCES,type GameState,type BuildKind,freeRoadSites,playerScore,chooseFirstPlayer,decisionPlayer,type Difficulty} from '@orvane/engine';
 import './style.css';
 import './tabletop.css';
 import './front-screen.css';
@@ -121,7 +121,7 @@ function App(){
  const lastGestureEnd=useRef(-1000);
  const cameraState=useRef({zoom:1,pan:{x:0,y:0}});
  useLayoutEffect(()=>{cameraState.current={zoom,pan};},[zoom,pan]);
- const board=useMemo(()=>generateBoard(seed,size),[seed,size]);
+ const board=useMemo(()=>generateScenarioBoard(BASE_SCENARIO_ID,seed,size),[seed,size]);
  // A completed setup is a transition, never a second lobby. This also repairs
  // saves made by older versions while waiting for the former Begin game button.
  useEffect(()=>{
@@ -162,7 +162,7 @@ function App(){
  useLayoutEffect(()=>{
    if(!matchId||!setup)return;
    const now=Date.now();
-   try{const next=saveMatch(localStorage,{schema:1,id:matchId,profileId:profile?.id,metrics:humans===1?EMPTY_METRICS:undefined,createdAt:createdAt.current,updatedAt:now,seed,size,preferences,setup,game,activity,tutorial,attempts:{...attempts.current}});setLibrary(next);setSavedAt(now);setStorageError('');}
+   try{const next=saveMatch(localStorage,{schema:1,id:matchId,scenario:BASE_SCENARIO_ID,profileId:profile?.id,metrics:humans===1?EMPTY_METRICS:undefined,createdAt:createdAt.current,updatedAt:now,seed,size,preferences,setup,game,activity,tutorial,attempts:{...attempts.current}});setLibrary(next);setSavedAt(now);setStorageError('');}
    catch(e){setStorageError(e instanceof Error?e.message:'Could not save match');}
  },[matchId,setup,game,seed,size,count,humans,difficulty,pace,follow,activity,profile?.id,tutorial]);
  const resume=(m:SavedMatch)=>{
