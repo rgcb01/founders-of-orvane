@@ -114,3 +114,5 @@ export * from './victory';
 export * from './bot';
 
 export * from './scenarios';
+
+export * from './archipelago';
