@@ -52,3 +52,11 @@ The maritime construction module introduces a serializable ship piece (owner and
 A paid ship action is legal only during the active player's action window, with no outstanding offer, sufficient resources and an available piece. A ship occupies one vacant coast or sea edge and must extend an owned settlement/city or ship chain. Opponent buildings block continuation through their vertex. A bare road is not a ship anchor; coast edges cannot hold both a ship and a road. The reducer returns resources to the bank and leaves the input state unchanged.
 
 This module is isolated from the classic match reducer and is not yet a complete maritime game. Initial placement, ship relocation, mixed-route scoring, overseas settlement, scenario save validation, bots and UI remain future milestones. The next milestone establishes the mixed route graph and longest-route rules.
+
+## 2.0.4 — Mixed trade routes and ship relocation
+
+The longest trade route counts each owned road or ship edge at most once. Changes between road and ship require an owned settlement or city; rival buildings stop traversal. Branches are not simply summed. The award is worth two points with a minimum length of five; incumbent ties use the existing award-holder policy.
+
+During an action window, a player can relocate at most one existing ship from an open end of an anchored shipping chain. A newly built ship cannot move during its construction turn. A closed chain or disconnected chain is not movable. The destination must be a different vacant coast/sea edge connected to the remaining owned shipping network or a building. Moving costs no resources and does not consume a reserve piece. The turn marker is part of maritime state; setup ships may omit builtTurn.
+
+The route award is computed but not yet wired into maritime victory. Relocation rules are provisional; pirate restrictions, initial maritime setup, discovery, integrated scenario reducer and persistence remain later milestones. The classic game is unchanged.
