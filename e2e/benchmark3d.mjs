@@ -8,6 +8,28 @@ const server=spawn('pnpm',['--filter','@orvane/web','exec','vite','preview','--h
 const quick=process.argv.includes('--quick');
 const baselinePath=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11);
 const quantile=(values,p)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted.length?sorted[Math.max(0,Math.ceil(sorted.length*p)-1)]:null;};
+// Chromium process metrics cover the page's JS heap and renderer tasks, not GPU memory.
+async function processMetrics(session){
+ const {metrics}=await session.send('Performance.getMetrics');
+ const values=Object.fromEntries(metrics.map(({name,value})=>[name,value]));
+ return {heapUsedBytes:values.JSHeapUsedSize??null,heapTotalBytes:values.JSHeapTotalSize??null,taskSeconds:values.TaskDuration??null,scriptSeconds:values.ScriptDuration??null};
+}
+function processDelta(before,after,seconds){
+ return {...after,heapDeltaBytes:before.heapUsedBytes===null||after.heapUsedBytes===null?null:after.heapUsedBytes-before.heapUsedBytes,rendererTaskFraction:before.taskSeconds===null||after.taskSeconds===null?null:Math.max(0,after.taskSeconds-before.taskSeconds)/seconds,scriptFraction:before.scriptSeconds===null||after.scriptSeconds===null?null:Math.max(0,after.scriptSeconds-before.scriptSeconds)/seconds};
+}
+async function displayWindow(page,ms){
+ return page.evaluate(ms=>new Promise(resolve=>{
+  const start=performance.now(),gaps=[];let last=start;
+  const sample=now=>{
+   gaps.push(Math.max(0,now-last));last=now;
+   if(now-start>=ms){
+    const sorted=[...gaps].sort((a,b)=>a-b),pick=p=>sorted[Math.max(0,Math.ceil(sorted.length*p)-1)];
+    resolve({callbacks:gaps.length,fps:gaps.length*1000/(now-start),p50GapMs:pick(.5),p95GapMs:pick(.95),maxGapMs:sorted.at(-1),over33ms:gaps.filter(v=>v>33.34).length,over50ms:gaps.filter(v=>v>50).length});
+   }else requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+ }),ms);
+}
 let browser;
 try{
  let ready=false;for(let i=0;i<100;i++){try{if((await fetch(url)).ok){ready=true;break;}}catch{}await sleep(100);}assert.ok(ready,'preview server ready');
@@ -18,6 +40,7 @@ try{
  for(const [profile,options] of profiles)for(const players of (quick?[3,6]:[3,4,5,6])){
   const ctx=await browser.newContext(options);
   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const cdp=await ctx.newCDPSession(page);await cdp.send('Performance.enable');
   try{
    await page.goto(url+'?benchmark3d=1');
    await page.getByRole('button',{name:/New game/}).first().click();
@@ -46,11 +69,9 @@ try{
     const before=await snap(),start=performance.now();
     const windowMs=quality==='auto'?4000:quick?1000:3000;
     // Measure actual compositor callback cadence independently of submitted scene frames.
-    const display=await page.evaluate(ms=>new Promise(resolve=>{
-     const start=performance.now();let count=0,last=start,maxGap=0;
-     const sample=now=>{count++;maxGap=Math.max(maxGap,now-last);last=now;if(now-start>=ms)resolve({callbacks:count,fps:count*1000/(now-start),maxGapMs:maxGap});else requestAnimationFrame(sample);};
-     requestAnimationFrame(sample);
-    }),windowMs);
+    const processBefore=await processMetrics(cdp);
+    const display=await displayWindow(page,windowMs);
+    const processAfter=await processMetrics(cdp);
     const after=await snap(),duration=(performance.now()-start)/1000;
     const frameDelta=after.counts.frames-before.counts.frames;
     const ambientDelta=after.counts.ambientFrames-before.counts.ambientFrames;
@@ -88,7 +109,7 @@ try{
     assert.equal(burst.synchronousFrames,0,'wheel burst should not render synchronously');
     assert.equal(burst.frames,1,'wheel burst should render once');
     const last=end.stats.samples.at(-1);
-    const item={profile,players,quality,targetFps:end.targetFps,display,adaptation,shadowsBefore:before.shadows,shadowsAfter:after.shadows,tiles:end.stats.tiles,ambientFps:ambientDelta/duration,idleFrames:frameDelta,idleShadowUpdates:after.counts.shadowUpdates-before.counts.shadowUpdates,ambientCpuP50Ms:quantile(ambientSamples.map(s=>s.ms),.5),ambientCpuP95Ms:quantile(ambientSamples.map(s=>s.ms),.95),interactionCpuP50Ms:quantile(interactive.map(s=>s.ms),.5),interactionCpuP95Ms:quantile(interactive.map(s=>s.ms),.95),interactionCpuMaxMs:Math.max(...interactive.map(s=>s.ms)),interactionSamples:interactive.length,eventToRenderP95Ms:quantile(eventToRender,.95),interactionOver50Ms:interactive.filter(s=>s.ms>50).length,burst,interactionRawMs:interactive.map(s=>s.ms),drawCalls:last.drawCalls,triangles:last.triangles,geometries:end.stats.geometries,textures:end.stats.textures,pixelRatio:end.stats.pixelRatio,bufferWidth:end.stats.bufferWidth,bufferHeight:end.stats.bufferHeight,terrain:end.terrain,tokens:{count:end.tokenCache.numberTokens,batches:end.tokenCache.tokenBatches,avoidedDrawCalls:end.tokenCache.tokenDrawCallsAvoided}};
+    const item={profile,players,quality,targetFps:end.targetFps,display,process:processDelta(processBefore,processAfter,duration),adaptation,shadowsBefore:before.shadows,shadowsAfter:after.shadows,tiles:end.stats.tiles,ambientFps:ambientDelta/duration,idleFrames:frameDelta,idleShadowUpdates:after.counts.shadowUpdates-before.counts.shadowUpdates,ambientCpuP50Ms:quantile(ambientSamples.map(s=>s.ms),.5),ambientCpuP95Ms:quantile(ambientSamples.map(s=>s.ms),.95),interactionCpuP50Ms:quantile(interactive.map(s=>s.ms),.5),interactionCpuP95Ms:quantile(interactive.map(s=>s.ms),.95),interactionCpuMaxMs:Math.max(...interactive.map(s=>s.ms)),interactionSamples:interactive.length,eventToRenderP95Ms:quantile(eventToRender,.95),interactionOver50Ms:interactive.filter(s=>s.ms>50).length,burst,interactionRawMs:interactive.map(s=>s.ms),drawCalls:last.drawCalls,triangles:last.triangles,geometries:end.stats.geometries,textures:end.stats.textures,pixelRatio:end.stats.pixelRatio,bufferWidth:end.stats.bufferWidth,bufferHeight:end.stats.bufferHeight,terrain:end.terrain,tokens:{count:end.tokenCache.numberTokens,batches:end.tokenCache.tokenBatches,avoidedDrawCalls:end.tokenCache.tokenDrawCallsAvoided}};
     cases.push(item);console.log(JSON.stringify(item));
    }
    assert.deepEqual(errors,[]);
@@ -99,6 +120,7 @@ try{
  for(const [level,requested] of Object.entries({early:[12,12,0],mid:[35,18,6],late:[60,20,18],max:[90,30,24]})){
   const ctx=await browser.newContext({viewport:{width:1366,height:768},deviceScaleFactor:1});
   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const cdp=await ctx.newCDPSession(page);await cdp.send('Performance.enable');
   try{
    await page.goto(url+'?benchmark3d=1&stress3d='+level);
    await page.getByRole('button',{name:/New game/}).first().click();
@@ -112,14 +134,14 @@ try{
    const coach=page.getByRole('complementary',{name:'Interactive tutorial'});if(await coach.isVisible())await coach.getByRole('button',{name:'Hide tutorial'}).click();
    await page.getByLabel('Graphics quality').selectOption('high');
    const snap=()=>canvas.evaluate(c=>({load:JSON.parse(c.dataset.stress3d),stats:JSON.parse(c.dataset.benchmark3d),counts:JSON.parse(c.dataset.renderCounts)}));
-   await sleep(500);const before=await snap(),start=performance.now();await sleep(quick?1500:3000);const after=await snap(),seconds=(performance.now()-start)/1000;
+   await sleep(500);const before=await snap(),processBefore=await processMetrics(cdp),start=performance.now();const display=await displayWindow(page,quick?1500:3000);const processAfter=await processMetrics(cdp),after=await snap(),seconds=(performance.now()-start)/1000;
    const n=Math.min(after.counts.frames-before.counts.frames,after.stats.samples.length);
    const samples=(n?after.stats.samples.slice(-n):[]).filter(x=>x.ambient);
    assert.equal(after.load.level,level);assert.deepEqual([after.load.roads,after.load.settlements,after.load.cities],requested,'extended board supports requested synthetic load');
    assert.ok(samples.length>0,'stress ambient frames');
    const zoom=page.getByRole('button',{name:'Zoom in',exact:true});await zoom.click();const end=await snap();
    const last=end.stats.samples.at(-1);
-   const row={level,...after.load,drawCalls:last.drawCalls,triangles:last.triangles,geometries:end.stats.geometries,textures:end.stats.textures,ambientFps:(after.counts.ambientFrames-before.counts.ambientFrames)/seconds,ambientCpuP50Ms:quantile(samples.map(s=>s.ms),.5),ambientCpuP95Ms:quantile(samples.map(s=>s.ms),.95)};
+   const row={level,...after.load,display,process:processDelta(processBefore,processAfter,seconds),drawCalls:last.drawCalls,triangles:last.triangles,geometries:end.stats.geometries,textures:end.stats.textures,ambientFps:(after.counts.ambientFrames-before.counts.ambientFrames)/seconds,ambientCpuP50Ms:quantile(samples.map(s=>s.ms),.5),ambientCpuP95Ms:quantile(samples.map(s=>s.ms),.95)};
    assert.ok(row.drawCalls<=120,'settled board draw call budget');
    assert.deepEqual(errors,[]);stressCases.push(row);console.log('STRESS3D '+JSON.stringify(row));
    // Restore the initial framing after the zoom interaction measurement.
@@ -129,7 +151,7 @@ try{
    await mkdir('artifacts/benchmark3d',{recursive:true});await page.screenshot({path:'artifacts/benchmark3d/stress-'+level+'.png'});
   }finally{await ctx.close();}
  }
- const report={stressCases,schema:2,commit:process.env.GITHUB_SHA??null,renderer:'Chromium SwiftShader software WebGL',browser:browser.version(),platform:process.platform,quick,seed:'orvane-benchmark-v1',notes:'CPU submission times, not GPU timings; geometry and texture counts, not bytes. Phone profiles emulate viewport/DPR, not physical hardware. Initial setup plus synthetic settled construction workloads; not a long legal match. Schema 2 uses nearest-rank percentiles and isolated warmed toolbar submissions; not directly comparable to schema 1 latency.',cases};
+ const report={stressCases,schema:2,commit:process.env.GITHUB_SHA??null,renderer:'Chromium SwiftShader software WebGL',browser:browser.version(),platform:process.platform,quick,seed:'orvane-benchmark-v1',notes:'CPU submission times, not GPU timings; geometry and texture counts, not GPU bytes. JS heap and renderer task/script fractions are Chromium CDP page metrics, not total process memory or system CPU utilization. Display gaps are requestAnimationFrame callback intervals, not GPU presentation timings. Phone profiles emulate viewport/DPR, not physical hardware. Initial setup plus synthetic settled construction workloads; not a long legal match. Schema 2 uses nearest-rank percentiles and isolated warmed toolbar submissions; not directly comparable to schema 1 latency.',cases};
  if(baselinePath){const baseline=JSON.parse(await readFile(baselinePath,'utf8'));assert.equal(baseline.schema,report.schema);assert.equal(baseline.renderer,report.renderer);assert.equal(baseline.seed,report.seed);const keys=['ambientFps','interactionCpuP95Ms','drawCalls','triangles','geometries','textures'];report.comparison=cases.map(row=>{const old=baseline.cases.find(c=>c.profile===row.profile&&c.players===row.players&&c.quality===row.quality);return {profile:row.profile,players:row.players,quality:row.quality,delta:old?Object.fromEntries(keys.map(k=>[k,Number.isFinite(row[k])&&Number.isFinite(old[k])?row[k]-old[k]:null])):null};});}
  await mkdir('artifacts/benchmark3d',{recursive:true});await writeFile('artifacts/benchmark3d/results.json',JSON.stringify(report,null,2));
 }finally{await browser?.close();server.kill();}
