@@ -53,7 +53,7 @@ describe('ship relocation',()=>{
   ] as const)expect(()=>applyShipMove(board,s,action)).toThrow();
  });
  it('records build turn so newly purchased ships cannot move until later',()=>{
-  const s={...fixture(),ships:[]};
+  const s:MaritimeRouteState={...fixture(),ships:[]};
   const next=applyShipBuild(board,s,{kind:'buildShip',playerId:0,edgeId:'s1'});
   expect(next.ships[0].builtTurn).toBe(4);expect(movableShips(board,next)).toEqual([]);
  });
