@@ -288,3 +288,12 @@
 .in-match .map-top button{background:#19363cdb}
 .in-match .turn-ident{max-width:100%}
 .in-match .turn-ident strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Touch construction confirmation must sit above the reserve, never behind it. */
+@media(max-width:1000px) and (min-height:501px){
+ .in-match .board-panel .map-confirm{bottom:255px;left:50%;right:auto;transform:translateX(-50%);width:min(210px,75%);min-width:0;max-width:75%}
+ .in-match .board-panel .map-confirm button{width:100%;min-width:0}
+}
+@media(max-height:500px){
+ .in-match .board-panel .map-confirm{bottom:105px}
+}

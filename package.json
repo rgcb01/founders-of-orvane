@@ -13,7 +13,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "pnpm typecheck && pnpm test",
-    "test:browser": "node e2e/smoke.mjs && node e2e/resume-checkpoints.mjs",
+    "test:browser": "node e2e/smoke.mjs && node e2e/resume-checkpoints.mjs && node e2e/tabletop-actions.mjs && node e2e/physical-actions.mjs",
     "benchmark:3d": "node e2e/benchmark3d.mjs",
     "test:stability3d": "node e2e/stability3d.mjs"
   },

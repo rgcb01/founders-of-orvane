@@ -1,12 +1,17 @@
-// Run with the Vite development server on port 4173.
+// Self-contained browser regression for tabletop actions.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-const browser=await chromium.launch();
+import {spawn} from 'node:child_process';
+const url='http://127.0.0.1:4177/';
+const server=spawn('pnpm',['--filter','@orvane/web','exec','vite','--host','127.0.0.1','--port','4177','--strictPort'],{stdio:'inherit'});
+let browser;
 try {
+ for(let i=0;i<150;i++){try{if((await fetch(url)).ok)break;}catch{}if(i===149)throw Error('Dev server did not start');await new Promise(r=>setTimeout(r,100));}
+ browser=await chromium.launch();
  for(const mode of (process.argv.slice(2).length?process.argv.slice(2):['human','bot','legacy','panels','panels-desktop'])) {
   const page=await browser.newPage({viewport:{width:mode==='panels'?390:1366,height:mode==='panels'?844:768},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:4173/?renderer=2d');
+  await page.goto(url+'?renderer=2d');
   await page.evaluate(async ({mode,engineUrl})=>{
    const e=await import(engineUrl);
    const {saveMatch,DEFAULT_PREFS}=await import('/src/persistence.ts');
@@ -56,8 +61,21 @@ try {
    const hand=await page.locator('.resource-hand').boundingBox();
    await reserve.getByRole('button',{name:/Place Road/}).click();
    await page.screenshot({path:`/tmp/orvane-construction-${mode}.png`});
-   const road=page.locator('g.edge.legal-site').first();await road.focus();await road.press('Enter');
-   await page.getByRole('button',{name:'✓ Build road',exact:true}).click();
+   if(mode==='panels-desktop'){
+    const roadButton=reserve.getByRole('button',{name:/Place Road/});
+    const origin=await roadButton.boundingBox();assert.ok(origin);
+    const sites=await page.locator('g.edge.legal-site > line:first-child').evaluateAll(lines=>lines.flatMap(line=>{
+     const matrix=line.getScreenCTM();if(!matrix)return [];
+     const p=new DOMPoint((line.x1.baseVal.value+line.x2.baseVal.value)/2,(line.y1.baseVal.value+line.y2.baseVal.value)/2).matrixTransform(matrix);
+     return document.elementFromPoint(p.x,p.y)?.closest('svg[data-board-root]')?[{x:p.x,y:p.y}]:[];
+    }));
+    assert.ok(sites.length,'at least one legal road is unobstructed');
+    await page.mouse.move(origin.x+origin.width/2,origin.y+origin.height/2);await page.mouse.down();
+    await page.mouse.move(sites[0].x,sites[0].y,{steps:12});await page.mouse.up();
+   }else{
+    const road=page.locator('g.edge.legal-site').first();await road.focus();await road.press('Enter');
+    await page.getByRole('button',{name:'✓ Build road',exact:true}).click();
+   }
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('orvane.library.v1')).matches[0].game.roads.length===7);
    await page.getByRole('button',{name:'Trade',exact:true}).click();
    const panel=await page.locator('.game-sidebar').boundingBox();assert.ok(panel.y+panel.height<hand.y,'trade leaves the hand free');
@@ -84,4 +102,4 @@ try {
   }
   assert.deepEqual(errors,[]);console.log('PASS',mode);await page.close();
  }
-} finally {await browser.close();}
+} finally {await browser?.close();server.kill();}
