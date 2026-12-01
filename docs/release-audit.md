@@ -72,3 +72,21 @@ Candidate scope is unchanged from v0.9.8; version and cache identifiers are upda
 | Physical special-phase recovery and cross-device backup | Pending |
 
 Final release remains gated by the outstanding manual checks. Retest affected behavior if any functional change is introduced during RC stabilization.
+
+## 1.1.0-beta.1 — tabletop stabilization (2026-11-30 local / 2026-12-01 UTC)
+
+Feature freeze: retain the existing local base game and tabletop UX; prioritize reproducible defects and release acceptance over new features.
+
+PR #90 merged to main at `309c8d1130cefea8790de2d3fdbf2ef0fe3ddbcc`. Pre-merge CI for head `d6a2706b7b58b10ed8a3487d03007d9304fa2a6f` is recorded below.
+
+| Automated gate | Evidence |
+| --- | --- |
+| Typecheck, tests and build | [CI](https://github.com/rgcb01/founders-of-orvane/actions/runs/46555448438): 138/138 tests, 30/30 files; production build passed |
+| Rules / complete matches | 27 seeded release-audit configurations finished, 799 checkpoints, plus mixed-difficulty integrity tests for 3–6 seats |
+| Browser regression | Chromium and emulated iPhone WebKit smoke, private handoff, five tabletop scenarios and desktop SVG road pointer drag passed |
+| Save and resume | Seven browser reload checkpoints passed: roll, action, offer, discard, robber, free road, paired turn |
+| 3D pointer interactions | Chromium software WebGL: dice throw and robber drag passed; no page errors in these scenarios |
+| 3D stability | [CI](https://github.com/rgcb01/founders-of-orvane/actions/runs/46555448435) passed |
+| 3D benchmark | [CI](https://github.com/rgcb01/founders-of-orvane/actions/runs/46555448392) passed; software-rendered metrics do not establish real-device 60 FPS |
+
+The automated stabilization gate is green on the PR head. The post-merge deployment is not established by the PR run. This evidence does not waive the earlier human QA criteria. Before a final stable version, retest on real desktop and mobile hardware, including 3D construction (roads, settlements and cities), dice and robber, frame pacing, offline/PWA and accessibility; complete a human match and physical-device pass-and-play / save and backup acceptance. Record hardware, browser, build, seed, expected/actual behavior and any defects. Keep the beta version until those gates are evidenced; do not tag a stable release solely on CI.
