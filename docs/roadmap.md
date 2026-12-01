@@ -103,3 +103,7 @@ Physical iPhone 15 Pro Max feedback reported web-like density and unreliable tou
 
 ## 1.0.0-rc.1 — Release candidate
 The v0.9.8 physical iPhone 15 Pro Max retest passed all six requested checks (pan, pinch, selection, orientation, save/resume, app-like feel). The mobile blocker is closed for the tested experience. Freeze gameplay and begin release candidate validation; see the manual evidence and remaining gates in docs/release-audit.md. No 1.0.0 stable tag until remaining gates are checked.
+
+## 2.0.1 — Expansion foundation
+
+The versioned scenario registry is shared by the engine, board factory, save identity and expansion catalog. Classic Island remains the only playable scenario. See [expansion architecture](expansions.md) for compatibility boundaries and maritime milestones.
