@@ -22,3 +22,25 @@ The classic local game remains independent and playable. No server or account is
 2.0.9: 3D art and interaction polish.
 
 The 2.0.1 milestone is infrastructure only, not a stable-release claim or a version bump. Physical-device acceptance and performance QA of the preceding beta remain deferred.
+
+## 2.0.2 — Maritime map contract
+
+`generateArchipelago(seed, size)` returns a separate revision-1 map type. It cannot be passed to classic rules without an explicit conversion; sea is not a classic resource terrain.
+
+| Layout | Home island | Outer islands | Total land |
+| --- | --- | --- | --- |
+| Standard (3–4 intended seats) | 13 | 3 + 3 | 19 |
+| Extended (5–6 intended seats) | 19 | 4 + 4 + 3 | 30 |
+
+Seeded island silhouettes/orientation and terrain/token placement use the existing classic inventory counts but not its topology. Ocean hexes have no production token; desert remains nonproductive. Red tokens remain nonadjacent. A two-hex water envelope connects islands while separating their land masses.
+
+Vertices and edges have reciprocal tile incidence and stable coordinate IDs. Classification:
+- Land edge: road domain only.
+- Coast edge: candidate for either road or ship; one future route piece maximum.
+- Sea edge: ship domain only.
+- Land/coast vertex: candidate settlement domain, still subject to future connectivity and distance rules.
+- Sea-only vertex: no settlement.
+
+These helpers return terrain domains, not complete legal build actions. Harbors, ship costs/inventory/occupancy, scenario setup and victory, bot strategy, and maritime rendering are not implemented here. The maritime scenario remains unavailable for play or save loading. Map sizes and land distribution are provisional design choices for the first scenario, not final balance decisions.
+
+Automated tests cover 60 seed/size combinations, repeatability, connectivity, island separation, terrain/token inventories, red-token placement, reciprocal topology and domain separation. CI is required before merging.
