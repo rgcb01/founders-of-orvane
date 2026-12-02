@@ -15,3 +15,7 @@
 .seas-panel{top:115px;bottom:112px;right:70px;z-index:4}.seas-threat{top:120px}.seas-notice{top:120px}
 .seas-drag-ghost{position:fixed;z-index:40;pointer-events:none;transform:translate(-50%,-50%);font-size:34px;filter:drop-shadow(0 3px 3px #0008)}
 @media(max-width:760px){.seas-heading{inset:4px 6px auto}.seas-heading>span{width:auto;font-size:.65rem}.seas-players{top:86px}.seas-map{padding:145px 5px 155px}.seas-dock{left:5px;right:5px;align-items:stretch;overflow:visible}.seas-hand{max-width:none;width:100%;max-height:85px;overflow:hidden}.seas-actions{max-width:none}.seas-camera{top:155px;right:6px}.seas-panel{top:150px;bottom:150px;right:4px;width:min(400px,96%)}.seas-threat,.seas-notice,.seas-journal{top:150px}}
+
+/* Camera calculations operate on the SVG's real content rectangle. */
+.seas-map{position:absolute;inset:112px 20px;width:calc(100% - 40px);height:calc(100% - 224px);padding:0}
+@media(max-width:760px){.seas-map{inset:145px 5px 155px;width:calc(100% - 10px);height:calc(100% - 300px);padding:0}}
