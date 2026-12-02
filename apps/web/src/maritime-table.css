@@ -19,3 +19,5 @@
 /* Camera calculations operate on the SVG's real content rectangle. */
 .seas-map{position:absolute;inset:112px 20px;width:calc(100% - 40px);height:calc(100% - 224px);padding:0}
 @media(max-width:760px){.seas-map{inset:145px 5px 155px;width:calc(100% - 10px);height:calc(100% - 300px);padding:0}}
+
+.seas-3d{position:absolute;inset:0;min-width:0;min-height:0}.seas-3d canvas{outline:none}.seas-camera{z-index:5}.seas-3d [role=group]{pointer-events:none}

@@ -2,7 +2,7 @@ import {placementPose,placementDuration,type PlacementKind} from './placementMot
 import {useEffect,useRef,useState,type RefObject} from 'react';
 import * as THREE from 'three';
 import {loadDicePhysics,createPhysicalDice,type DiceObstacle,type DiceImpulse} from './PhysicalDice';
-import {tilePosition,vertexPosition,type Board} from '@orvane/engine';
+import {tilePosition,vertexPosition,type Board,type MaritimeTile} from '@orvane/engine';
 import {TERRAIN_COLORS} from './TerrainArt';
 import {adaptResolution,resolutionCap,resolutionStart,nextFrameDeadline,TARGET_FPS,canRecoverCadence,adaptShadows,type ResolutionState} from './adaptiveResolution';
 
@@ -13,8 +13,9 @@ export function persistGraphicsQuality(q:GraphicsQuality){try{localStorage.setIt
 export type BoardCameraControls={zoomBy:(delta:number)=>void;reset:()=>void;project:(kind:'tile'|'vertex'|'edge',id:string)=>{x:number;y:number}|undefined;throwVector:(dx:number,dy:number,releaseX?:number,releaseY?:number)=>DiceImpulse;previewPiece:(piece:{kind:'road'|'settlement'|'city';id:string;color:string}|null)=>void};
 type BoardSelection={kind:'tile'|'vertex'|'edge';id:string};
 type BoatBatch={mesh:THREE.InstancedMesh;parts:{boat:THREE.Group;local:THREE.Matrix4}[]};
-type Pieces={roads:{edgeId:string;color:string}[];buildings:{vertexId:string;color:string;kind:'settlement'|'city'}[]};
-export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,legalEdges,robberTile,producingTiles,cameraControls,ambientPaused=false,graphicsQuality,onGraphicsQualityChange,diceRoll,canMoveRobber=false,onRobberDrop}:{board:Board;onUnavailable:()=>void;pieces?:Pieces;onSelect?:(selection:BoardSelection)=>void;legalVertices?:readonly string[];legalEdges?:readonly string[];robberTile?:string;producingTiles?:readonly string[];cameraControls?:RefObject<BoardCameraControls|null>;ambientPaused?:boolean;graphicsQuality?:GraphicsQuality;onGraphicsQualityChange?:(q:GraphicsQuality)=>void;canMoveRobber?:boolean;onRobberDrop?:(id:string)=>void;diceRoll?:{values:[number,number];duration:number;impulse?:DiceImpulse;onImpact?:(strength:number)=>void;onComplete?:()=>void}}){
+export type SceneBoard=Omit<Board,'tiles'>&{tiles:(Board['tiles'][number]|MaritimeTile)[]};
+type Pieces={ships?:{edgeId:string;color:string}[];roads:{edgeId:string;color:string}[];buildings:{vertexId:string;color:string;kind:'settlement'|'city'}[]};
+export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,legalEdges,legalTiles,pirateTile,blockedEdges,robberTile,producingTiles,cameraControls,ambientPaused=false,graphicsQuality,onGraphicsQualityChange,diceRoll,canMoveRobber=false,onRobberDrop}:{board:SceneBoard;onUnavailable:()=>void;pieces?:Pieces;onSelect?:(selection:BoardSelection)=>void;legalVertices?:readonly string[];legalEdges?:readonly string[];legalTiles?:readonly string[];pirateTile?:string;blockedEdges?:readonly string[];robberTile?:string;producingTiles?:readonly string[];cameraControls?:RefObject<BoardCameraControls|null>;ambientPaused?:boolean;graphicsQuality?:GraphicsQuality;onGraphicsQualityChange?:(q:GraphicsQuality)=>void;canMoveRobber?:boolean;onRobberDrop?:(id:string)=>void;diceRoll?:{values:[number,number];duration:number;impulse?:DiceImpulse;onImpact?:(strength:number)=>void;onComplete?:()=>void}}){
  const [localQuality,setLocalQuality]=useState<GraphicsQuality>(readGraphicsQuality);
  const quality=graphicsQuality??localQuality;
  const changeQuality=(q:GraphicsQuality)=>{if(onGraphicsQualityChange)onGraphicsQualityChange(q);else{setLocalQuality(q);persistGraphicsQuality(q);}};
@@ -34,22 +35,22 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
  const rendererRef=useRef<THREE.WebGLRenderer|null>(null);
  const sceneResources=useRef<{scene:THREE.Scene;camera:THREE.OrthographicCamera;hemisphere:THREE.HemisphereLight;sun:THREE.DirectionalLight}|null>(null);
  const sharedGeometry=useRef(new Map<string,THREE.BufferGeometry>());
- const staticTerrain=useRef<{board:Board;objects:THREE.Object3D[];vegetation:{mesh:THREE.Mesh;phase:number}[];batches:Map<string,{mesh:THREE.InstancedMesh;items:{mesh:THREE.Mesh;phase:number}[]}>;selectable:THREE.Object3D[];geometry:THREE.CylinderGeometry;materials:Map<string,THREE.MeshStandardMaterial>;staticBatches:THREE.InstancedMesh[];staticSources:number}|null>(null);
- const harborCache=useRef<{board:Board;objects:THREE.Object3D[];boats:THREE.Group[];batches:THREE.InstancedMesh[];boatBatches:BoatBatch[]}|null>(null);
- const waterCache=useRef<{board:Board;mesh:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshStandardMaterial>}|null>(null);
+ const staticTerrain=useRef<{board:SceneBoard;objects:THREE.Object3D[];vegetation:{mesh:THREE.Mesh;phase:number}[];batches:Map<string,{mesh:THREE.InstancedMesh;items:{mesh:THREE.Mesh;phase:number}[]}>;selectable:THREE.Object3D[];geometry:THREE.CylinderGeometry;materials:Map<string,THREE.MeshStandardMaterial>;staticBatches:THREE.InstancedMesh[];staticSources:number}|null>(null);
+ const harborCache=useRef<{board:SceneBoard;objects:THREE.Object3D[];boats:THREE.Group[];batches:THREE.InstancedMesh[];boatBatches:BoatBatch[]}|null>(null);
+ const waterCache=useRef<{board:SceneBoard;mesh:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshStandardMaterial>}|null>(null);
  const sharedMaterials=useRef(new Map<string,THREE.MeshStandardMaterial>());
  const tokenResources=useRef<{geometry:THREE.CircleGeometry;materials:Map<number,THREE.MeshBasicMaterial>}|null>(null);
- const tokenObjects=useRef<{board:Board;objects:THREE.InstancedMesh[];numberTokens:number}|null>(null);
- const legalMarkerCache=useRef<{board:Board;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
- const pickCache=useRef<{board:Board;objects:THREE.Object3D[];vertexGeometry:THREE.SphereGeometry;edgeGeometry:THREE.BoxGeometry;material:THREE.MeshBasicMaterial}|null>(null);
+ const tokenObjects=useRef<{board:SceneBoard;objects:THREE.InstancedMesh[];numberTokens:number}|null>(null);
+ const legalMarkerCache=useRef<{board:SceneBoard;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
+ const pickCache=useRef<{board:SceneBoard;objects:THREE.Object3D[];vertexGeometry:THREE.SphereGeometry;edgeGeometry:THREE.BoxGeometry;material:THREE.MeshBasicMaterial}|null>(null);
  const disposePicks=()=>{const cache=pickCache.current;if(cache){cache.vertexGeometry.dispose();cache.edgeGeometry.dispose();cache.material.dispose();pickCache.current=null;}};
  useEffect(()=>{return()=>{rendererRef.current?.dispose();rendererRef.current?.domElement.remove();rendererRef.current=null;sceneResources.current?.sun.shadow.dispose();sceneResources.current?.scene.clear();sceneResources.current=null;robberCache.current=null;harborCache.current?.batches.forEach(b=>b.dispose());harborCache.current?.boatBatches.forEach(b=>b.mesh.dispose());harborCache.current=null;roadBatchCache.current?.meshes.forEach(m=>m.dispose());roadBatchCache.current=null;buildingBatchCache.current?.meshes.forEach(m=>m.dispose());buildingBatchCache.current=null;pieceCache.current=null;previousPieces.current=null;previousRobber.current=null;tokenObjects.current?.objects.forEach(mesh=>mesh.dispose());tokenObjects.current=null;const tokens=tokenResources.current;if(tokens){tokens.geometry.dispose();tokens.materials.forEach(m=>{m.map?.dispose();m.dispose();});tokenResources.current=null;}disposePicks();legalMarkerCache.current?.meshes.forEach(m=>m.dispose());legalMarkerCache.current=null;waterCache.current?.mesh.geometry.dispose();waterCache.current?.mesh.material.map?.dispose();waterCache.current?.mesh.material.dispose();waterCache.current=null;const terrain=staticTerrain.current;if(terrain){terrain.geometry.dispose();terrain.materials.forEach(m=>m.dispose());terrain.batches.forEach(b=>b.mesh.dispose());terrain.staticBatches.forEach(b=>b.dispose());staticTerrain.current=null;}for(const g of sharedGeometry.current.values())g.dispose();sharedGeometry.current.clear();for(const m of sharedMaterials.current.values())m.dispose();sharedMaterials.current.clear();};},[]);
  const robberCache=useRef<THREE.Mesh[]|null>(null);
- const previousRobber=useRef<{board:Board;tile?:string}|null>(null);
- const roadBatchCache=useRef<{board:Board;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
- const buildingBatchCache=useRef<{board:Board;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
- const pieceCache=useRef<{board:Board;entries:Map<string,{objects:THREE.Object3D[];pick:THREE.Object3D}>}|null>(null);
- const previousPieces=useRef<{board:Board;keys:Set<string>}|null>(null);
+ const previousRobber=useRef<{board:SceneBoard;tile?:string}|null>(null);
+ const roadBatchCache=useRef<{board:SceneBoard;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
+ const buildingBatchCache=useRef<{board:SceneBoard;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
+ const pieceCache=useRef<{board:SceneBoard;entries:Map<string,{objects:THREE.Object3D[];pick:THREE.Object3D}>}|null>(null);
+ const previousPieces=useRef<{board:SceneBoard;keys:Set<string>}|null>(null);
  const cameraPose=useRef({zoom:1,azimuth:0,panX:0,panY:0});
  // Parent game UI creates fresh arrays on every render; only rebuild WebGL when their content changes.
  const diceKey=diceRoll?diceRoll.values.join(',')+':'+diceRoll.duration:'';
@@ -58,6 +59,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
  const piecesKey=JSON.stringify(pieces??null);
  const legalVerticesKey=(legalVertices??[]).join('|');
  const legalEdgesKey=(legalEdges??[]).join('|');
+ const legalTilesKey=(legalTiles??[]).join('|'),blockedEdgesKey=(blockedEdges??[]).join('|');
  const [selected,setSelected]=useState<BoardSelection|null>(null);
  const robberDropCallback=useRef(onRobberDrop);robberDropCallback.current=onRobberDrop;
  const selectionCallback=useRef(onSelect);selectionCallback.current=onSelect;
@@ -78,6 +80,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
   const groupSince=(group:THREE.Group,start:number)=>{const members=desired.slice(start);include(group);for(const mesh of members){if(mesh instanceof THREE.Mesh){group.attach(mesh);exclude(mesh);}}};
   const selectable:THREE.Object3D[]=[];
   const positions=board.tiles.map(t=>({tile:t,p:tilePosition(t,1)}));
+  const landPositions=positions.filter(({tile})=>tile.terrain!=='sea');
   const bounds=new THREE.Box3();
   if(staticTerrain.current&&staticTerrain.current.board!==board){const old=staticTerrain.current;old.geometry.dispose();old.materials.forEach(m=>m.dispose());old.batches.forEach(b=>b.mesh.dispose());old.staticBatches.forEach(b=>b.dispose());staticTerrain.current=null;}
   const cachedTerrain=staticTerrain.current;
@@ -94,6 +97,12 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
   const add=(g:THREE.BufferGeometry,color:string,x:number,y:number,z:number)=>{const key=g.type+JSON.stringify((g as THREE.BoxGeometry).parameters);const cached=geometryCache.get(key);if(cached){g.dispose();g=cached;}else{geometryCache.set(key,g);}let m=sharedMaterials.current.get(color);if(!m){m=new THREE.MeshStandardMaterial({color,flatShading:true,roughness:1});sharedMaterials.current.set(color,m);}const mesh=new THREE.Mesh(g,m);mesh.position.set(x,y,z);include(mesh);return mesh;};
   const vegetation: {mesh:THREE.Mesh;phase:number}[]=cachedTerrain?.vegetation??[];
   if(cachedTerrain){include(...cachedTerrain.objects);selectable.push(...cachedTerrain.selectable);}else for(const {tile,p} of positions){
+   if(tile.terrain==='sea'){
+    // Invisible hexagonal selection surfaces preserve the actual sea topology.
+    // The continuous animated water plane supplies all visible ocean geometry.
+    let mat=materials.get('sea-pick');if(!mat){mat=new THREE.MeshStandardMaterial({visible:false});materials.set('sea-pick',mat);}
+    const mesh=new THREE.Mesh(geometry,mat);mesh.position.set(p.x,-.10,p.y);mesh.scale.y=.04;mesh.userData={selection:{kind:'tile',id:tile.id}};include(mesh);selectable.push(mesh);continue;
+   }
    const color=TERRAIN_COLORS[tile.terrain];
    let mat=materials.get(color);if(!mat){mat=new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true,vertexColors:true});materials.set(color,mat);}
    const mesh=new THREE.Mesh(geometry,mat);mesh.position.set(p.x,0,p.y);include(mesh);mesh.userData={selection:{kind:'tile',id:tile.id}};selectable.push(mesh);bounds.expandByObject(mesh);
@@ -338,11 +347,11 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
   }
   const pickObjects=pickCache.current.objects;include(...pickObjects);
   // Batch legal markers separately from the immutable, invisible pick volumes.
-  const markerKey=JSON.stringify([[...legalVertexSet].sort(),[...legalEdgeSet].sort()]);
+  const markerKey=JSON.stringify([[...legalVertexSet].sort(),[...legalEdgeSet].sort(),legalTilesKey,blockedEdgesKey]);
   if(legalMarkerCache.current?.board!==board||legalMarkerCache.current.key!==markerKey){
    legalMarkerCache.current?.meshes.forEach(mesh=>mesh.dispose());
    const meshes:THREE.InstancedMesh[]=[];
-   const rings:THREE.Mesh[]=[],roads:THREE.Mesh[]=[];
+   const rings:THREE.Mesh[]=[],roads:THREE.Mesh[]=[],hexes:THREE.Mesh[]=[],blockades:THREE.Mesh[]=[];
    for(const id of legalVertexSet){const p=vertices.get(id);if(p){const m=add(new THREE.TorusGeometry(.19,.035,6,12),'#f5d784',p.x,.20,p.y);m.rotation.x=-Math.PI/2;rings.push(m);}}
    for(const edge of board.edges){
     if(!legalEdgeSet.has(edge.id))continue;
@@ -351,7 +360,12 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
     const m=add(new THREE.BoxGeometry(1,.045,.065),'#f5d784',(a.x+b.x)/2,.23,(a.y+b.y)/2);
     m.scale.x=length*.65;m.rotation.y=-Math.atan2(b.y-a.y,b.x-a.x);roads.push(m);
    }
-   for(const items of [rings,roads]){
+   for(const {tile,p} of positions)if(legalTiles?.includes(tile.id)){const m=add(new THREE.TorusGeometry(.70,.035,6,32),'#f5d784',p.x,tile.terrain==='sea'?.03:.29,p.y);m.rotation.x=-Math.PI/2;hexes.push(m);}
+   for(const edge of board.edges)if(blockedEdges?.includes(edge.id)){
+    const a=vertices.get(edge.a),b=vertices.get(edge.b);if(!a||!b)continue;
+    const m=add(new THREE.BoxGeometry(1,.035,.065),'#b84f40',(a.x+b.x)/2,.10,(a.y+b.y)/2);m.scale.x=Math.hypot(b.x-a.x,b.y-a.y)*.78;m.rotation.y=-Math.atan2(b.y-a.y,b.x-a.x);blockades.push(m);
+   }
+   for(const items of [rings,roads,hexes,blockades]){
     if(!items.length)continue;
     const batch=new THREE.InstancedMesh(items[0].geometry,items[0].material,items.length);
     items.forEach((mesh,i)=>{mesh.updateMatrix();batch.setMatrixAt(i,mesh.matrix);scene.remove(mesh);exclude(mesh);});
@@ -361,6 +375,19 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
    legalMarkerCache.current={board,key:markerKey,meshes};
   }
   include(...legalMarkerCache.current.meshes);
+  // Temporary ship silhouettes for the first maritime 3D slice.
+  // Final miniatures and placement animation are handled by the next milestone.
+  const vessel=(x:number,z:number,angle:number,color:string,pirate:boolean)=>{
+   const start=desired.length,group=new THREE.Group();group.position.set(x,0,z);
+   add(new THREE.BoxGeometry(.65,.15,.22),color,x,.13,z);
+   add(new THREE.BoxGeometry(.52,.04,.18),'#9c7850',x,.225,z);
+   add(new THREE.CylinderGeometry(.023,.023,.39,6),'#705039',x,.39,z);
+   add(new THREE.BoxGeometry(.035,.27,.27),pirate?'#27282c':'#e9dfbe',x,.45,z);
+   groupSince(group,start);group.rotation.y=-angle;
+  };
+  for(const ship of display.ships??[]){const e=board.edges.find(e=>e.id===ship.edgeId),a=e&&vertices.get(e.a),b=e&&vertices.get(e.b);if(a&&b)vessel((a.x+b.x)/2,(a.y+b.y)/2,Math.atan2(b.y-a.y,b.x-a.x),ship.color,false);}
+  const pirate=positions.find(({tile})=>tile.id===pirateTile&&tile.terrain==='sea');
+  if(pirate)vessel(pirate.p.x,pirate.p.y,0,'#312c2b',true);
   // One texture/material per dice number, rather than per tile or scene update.
   const tokens=tokenResources.current??(tokenResources.current={geometry:new THREE.CircleGeometry(.26,32),materials:new Map()});
   if(tokenObjects.current?.board===board){include(...tokenObjects.current.objects);}else{
@@ -475,7 +502,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
    for(let row=0;row<resolution;row++)for(let col=0;col<resolution;col++){
     const wx=center.x+((col+.5)/resolution-.5)*extent,wz=center.z+(.5-(row+.5)/resolution)*extent;
     let distance=Infinity;
-    for(const {p} of positions)distance=Math.min(distance,Math.hypot(wx-p.x,wz-p.y));
+    for(const {p} of landPositions)distance=Math.min(distance,Math.hypot(wx-p.x,wz-p.y));
     const coast=Math.max(0,distance-.9);
     sample.copy(shallow).lerp(deep,THREE.MathUtils.smoothstep(coast,.15,2.4));
     sample.lerp(sand,(1-THREE.MathUtils.smoothstep(coast,.04,.45))*.45);
@@ -508,7 +535,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
   if(quality!=='auto'||ambientSampling.current?.quality!=='auto')autoShadows.current={enabled:true,slow:0,fast:0};
   renderer.shadowMap.enabled=tier!=='low'&&(quality!=='auto'||autoShadows.current.enabled);renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   sun.castShadow=true;const shadowSize=tier==='high'?1024:512;if(sun.shadow.mapSize.x!==shadowSize){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(shadowSize,shadowSize);}sun.shadow.camera.left=-span;sun.shadow.camera.right=span;sun.shadow.camera.top=span;sun.shadow.camera.bottom=-span;sun.shadow.camera.near=.5;sun.shadow.camera.far=span*4+20;sun.shadow.normalBias=.014;sun.shadow.bias=-.0002;sun.shadow.camera.updateProjectionMatrix();
-  for(const root of desired)if(!previousRoots.has(root))root.traverse(object=>{if(object instanceof THREE.Mesh&&object!==water&&object.material instanceof THREE.MeshStandardMaterial){object.castShadow=true;object.receiveShadow=true;}});
+  for(const root of desired)if(!previousRoots.has(root))root.traverse(object=>{if(object instanceof THREE.Mesh&&object!==water&&object.material instanceof THREE.MeshStandardMaterial&&object.material.visible){object.castShadow=true;object.receiveShadow=true;}});
   camera.position.set(center.x,span*1.3,center.z+span);camera.lookAt(center);camera.updateMatrixWorld(true);
   const projected=new THREE.Box3();for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z])projected.expandByPoint(new THREE.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse));
   let {zoom,azimuth,panX,panY}=cameraPose.current;const pointers=new Map<number,{x:number;y:number}>();let pinchDistance=0;const target=center.clone();
@@ -556,7 +583,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
   canvas.dataset.terrainBatchMetrics=JSON.stringify({sources:staticTerrain.current?.staticSources??0,batches:staticTerrain.current?.staticBatches.length??0,avoidedDrawCalls:(staticTerrain.current?.staticSources??0)-(staticTerrain.current?.staticBatches.length??0),firstBatch:staticTerrain.current?.staticBatches[0]?.uuid});
   canvas.dataset.sceneCache=JSON.stringify({scene:scene.uuid,camera:camera.uuid,sun:sun.uuid,hemisphere:hemisphere.uuid,roots:desired.length,retained:desired.filter(root=>previousRoots.has(root)).length,added:desired.filter(root=>!previousRoots.has(root)).length,removed:removedRoots});
   const raycaster=new THREE.Raycaster();const ndc=new THREE.Vector2();let start:{x:number;y:number}|null=null;let moved=false;
-  const selectAt=(x:number,y:number)=>{const rect=canvas.getBoundingClientRect();ndc.set((x-rect.left)/rect.width*2-1,-((y-rect.top)/rect.height*2-1));raycaster.setFromCamera(ndc,camera);const hit=raycaster.intersectObjects([...pickObjects,...selectable],false)[0];const selection=hit?.object.userData.selection as BoardSelection|undefined;if(selection){const point=hit.object.getWorldPosition(new THREE.Vector3());marker.position.set(point.x,Math.max(point.y+.18,.35),point.z);marker.scale.setScalar(selection.kind==='tile'?2.8:1);marker.visible=true;setSelected(selection);selectionCallback.current?.(selection);draw();}};
+  const selectAt=(x:number,y:number)=>{const rect=canvas.getBoundingClientRect();ndc.set((x-rect.left)/rect.width*2-1,-((y-rect.top)/rect.height*2-1));raycaster.setFromCamera(ndc,camera);const hits=raycaster.intersectObjects([...pickObjects,...selectable],false);const hit=pieces?.ships===undefined?hits[0]:legalTiles?.length?hits.find(h=>h.object.userData.selection?.kind==='tile'&&legalTiles.includes(h.object.userData.selection.id))??hits[0]:hits.find(h=>{const s=h.object.userData.selection;return s?.kind==='vertex'&&legalVertexSet.has(s.id)||s?.kind==='edge'&&legalEdgeSet.has(s.id);})??hits[0];const selection=hit?.object.userData.selection as BoardSelection|undefined;if(selection){const point=hit.object.getWorldPosition(new THREE.Vector3());marker.position.set(point.x,Math.max(point.y+.18,.35),point.z);marker.scale.setScalar(selection.kind==='tile'?2.8:1);marker.visible=true;setSelected(selection);selectionCallback.current?.(selection);draw();}};
   const distance=()=>{const a=[...pointers.values()];return a.length===2?Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y):0;};
   let robberDrag:number|null=null;
   const robberHome=robberMeshes.map(m=>m.position.clone());
@@ -565,7 +592,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
    const rect=canvas.getBoundingClientRect();if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return undefined;
    if(!document.elementFromPoint(x,y)?.closest('.tabletop-world'))return undefined;
    const p=dragRay(x,y).intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-.24),new THREE.Vector3());if(!p)return undefined;
-   return positions.filter(t=>t.tile.id!==robberTile&&Math.hypot(t.p.x-p.x,t.p.y-p.z)<.86).sort((a,b)=>Math.hypot(a.p.x-p.x,a.p.y-p.z)-Math.hypot(b.p.x-p.x,b.p.y-p.z))[0];
+   return landPositions.filter(t=>t.tile.id!==robberTile&&Math.hypot(t.p.x-p.x,t.p.y-p.z)<.86).sort((a,b)=>Math.hypot(a.p.x-p.x,a.p.y-p.z)-Math.hypot(b.p.x-p.x,b.p.y-p.z))[0];
   };
   const restoreRobber=()=>{robberMeshes.forEach((m,i)=>m.position.copy(robberHome[i]));marker.visible=false;canvas.style.cursor='';scheduleCameraDraw();};
   const down=(e:PointerEvent)=>{if(robberDrag!==null)return;
@@ -721,7 +748,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
    const diceStarted=performance.now();
    void loadDicePhysics().then(R=>{
     if(diceCancelled)return;
-    const obstacles:DiceObstacle[]=positions.map(({p})=>({x:p.x,y:.06,z:p.y,hx:.78,hy:.06,hz:.78}));
+    const obstacles:DiceObstacle[]=landPositions.map(({p})=>({x:p.x,y:.06,z:p.y,hx:.78,hy:.06,hz:.78}));
     for(const building of display.buildings){const p=vertices.get(building.vertexId);if(p){const h=building.kind==='city'?.8:.55;obstacles.push({x:p.x,y:.12+h/2,z:p.y,hx:.24,hy:h/2,hz:.23});}}
     diceSimulation=createPhysicalDice(R,scene,center,{x:size.x/2+1,z:size.z/2+1},diceRoll.values,obstacles,Math.max(200,diceRoll.duration-(performance.now()-diceStarted)),diceRoll.impulse,diceRoll.onImpact);
     if(benchmarking)canvas.dataset.physicalDice='running';
@@ -735,6 +762,6 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
   const lost=(e:Event)=>{e.preventDefault();fallback.current();};renderer.domElement.addEventListener('webglcontextlost',lost);
   return()=>{diceCancelled=true;window.clearTimeout(diceCompleteTimer);cancelAnimationFrame(diceFrame);diceSimulation?.dispose();clearPreview();document.removeEventListener('visibilitychange',visibilityChanged);motion.removeEventListener('change',syncAmbient);if(ambientControl.current===syncAmbient)ambientControl.current=null;if(cameraControls?.current===controls)cameraControls.current=null;observer.disconnect();cancelAnimationFrame(ambientFrame);cancelAnimationFrame(frame);cancelAnimationFrame(cameraFrame);productionGeometry.dispose();productionMaterial.dispose();markerGeometry.dispose();markerMaterial.dispose();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);renderer.domElement.removeEventListener('webglcontextlost',lost);};
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[board,piecesKey,legalVerticesKey,legalEdgesKey,robberTile,productionKey,quality,cameraControls,diceKey,canMoveRobber]);
+ },[board,piecesKey,legalVerticesKey,legalEdgesKey,legalTilesKey,blockedEdgesKey,pirateTile,robberTile,productionKey,quality,cameraControls,diceKey,canMoveRobber]);
  return <div style={{width:'100%',height:'100%',minHeight:240,position:'relative'}}><div ref={host} aria-label="Experimental 3D board preview" style={{width:'100%',height:'100%',minHeight:240}}/><div ref={harborLabels} role="group" aria-label="Harbor exchange rates" style={{position:'absolute',inset:0,pointerEvents:'none',overflow:'hidden'}}>{board.harbors.map(h=><span key={h.edgeId} data-harbor-edge={h.edgeId} aria-label={`${h.resource??'Generic'} harbor ${h.rate}:1`} style={{position:'absolute',visibility:'hidden',transform:'translate(-50%,-100%)',whiteSpace:'nowrap',background:'#26362de6',color:'#f4e4bd',border:'1px solid #a88b59',borderRadius:2,padding:'3px 5px',fontSize:10,fontWeight:700,lineHeight:1.15,letterSpacing:'.035em',textTransform:'uppercase',boxShadow:'0 2px 3px #132c3480'}}>{h.resource??'Any'} {h.rate}:1</span>)}</div>{(!cameraControls||diagnosticQuality)&&<div style={{position:'absolute',right:12,top:12,zIndex:2}}><GraphicsQualitySelect value={quality} onChange={changeQuality}/></div>}{!cameraControls&&<button type="button" aria-label="Reset 3D camera" onClick={()=>resetCamera.current()} style={{position:'absolute',right:12,bottom:12,zIndex:2}}>⌂</button>}{showPerf&&<output ref={perfHud} aria-label="3D performance" style={{position:'absolute',left:8,top:8,zIndex:3,background:'#142c35',color:'#fff',padding:'5px 8px',borderRadius:4,fontSize:11,pointerEvents:'none',fontVariantNumeric:'tabular-nums'}}>Measuring FPS…</output>}{selected&&<output aria-live="polite" style={{position:'absolute',left:12,bottom:12,background:'#19333c',color:'#fff',padding:'8px 12px',borderRadius:8,pointerEvents:'none'}}>Selected {selected.kind}: {selected.id}</output>}</div>;
 }

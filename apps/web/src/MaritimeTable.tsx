@@ -9,6 +9,8 @@ import {BuildingArt,RoadArt,RobberArt,HarborArt} from './PieceArt';
 import {TerrainArt,TERRAIN_COLORS} from './TerrainArt';
 import {needsHandoff} from './privateHandoff';
 import {clampZoom,clampPan,worldAt,panAroundWorld,dragPan,nearestVertex,nearestEdge,type Point,type Bounds} from './touchCamera';
+import {BoardScene3D,type BoardCameraControls} from './BoardScene3D';
+import {maritimeSceneBoard} from './maritimeSceneBoard';
 import './maritime-table.css';
 
 type Piece='settlement'|'city'|'road'|'ship';
@@ -63,13 +65,17 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
  const [panel,setPanel]=useState<'trade'|'cards'|null>(null),[paused,setPaused]=useState(false),[ready,setReady]=useState<number|null>(null);
  const drag=useRef<{id:number;x:number;y:number;kind:Piece}|null>(null);
  const [ghost,setGhost]=useState<{x:number;y:number;kind:Piece;target:string|null}|null>(null);
+ const [render3D,setRender3D]=useState(true),[webglFailed,setWebglFailed]=useState(false);
+ const camera3D=useRef<BoardCameraControls|null>(null);
+ const active3D=render3D&&!webglFailed;
  const [zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0});
  const [journal,setJournal]=useState(false),[menu,setMenu]=useState(false);
  const onCamera=(z:number,p:Point)=>{setZoom(z);if(board){const ps=board.vertices.map(point),xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);setPan(clampPan({x:Math.min(...xs)-18,y:Math.min(...ys)-18,w:Math.max(...xs)-Math.min(...xs)+36,h:Math.max(...ys)-Math.min(...ys)+36},z,p));}else setPan(p);};
- const fit=()=>onCamera(1,{x:0,y:0});
+ const fit=()=>{onCamera(1,{x:0,y:0});camera3D.current?.reset();};
  const suppressBuildClick=useRef(false);
  const board=useMemo(()=>match?generateArchipelago(match.seed,match.size):null,[match?.seed,match?.size]);
  const land=useMemo(()=>board?maritimeLandBoard(board):null,[board]);
+ const sceneBoard=useMemo(()=>board?maritimeSceneBoard(board):null,[board]);
  const game=match?.game??null,setup=match?.setup;
  const decision=game?decisionPlayer(game):setup?activePlayer(setup):null;
  const humans=match?.preferences.humans??prefs.humans;
@@ -122,6 +128,7 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
   else if(kind!=='move')safe(()=>applyAction({kind:'build',build:kind,playerId:game.active,id}));
  };
  const hitSite=(kind:Piece,x:number,y:number)=>{
+  if(active3D){const canvas=document.querySelector<HTMLCanvasElement>('.seas-3d canvas');if(!canvas||document.elementFromPoint(x,y)!==canvas)return null;const type=kind==='city'||kind==='settlement'?'vertex':'edge';let nearest:string|null=null,distance=22;for(const id of legal[kind]){const p=camera3D.current?.project(type,id);if(!p)continue;const d=Math.hypot(p.x-x,p.y-y);if(d<distance){distance=d;nearest=id;}}return nearest;}
   const el=document.querySelector<SVGSVGElement>('[data-maritime-board]');if(!el)return null;
   const rect=el.getBoundingClientRect();if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return null;
   const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit))return null;
@@ -142,8 +149,8 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
  return <main className="seas-table">
   <div className="seas-heading"><strong>⛵ Uncharted Seas <small>Experimental</small></strong><span role="status">{saveError?'Not saved':'Saved locally'} · {game?`Turn ${game.turn} · ${game.phase}`:`Setup ${setup.step+1}/${setup.order.length}`}</span><button aria-label="Match menu" onClick={()=>setMenu(true)}>☰</button></div>
   <div className="seas-players">{players.map(p=><div key={p.id} className={p.id===decision?'seas-active':''} style={{borderColor:p.color}}><strong>{p.name}</strong><span>{game?maritimePlayerScore(board,game,p.id):setup.settlements.filter(b=>b.playerId===p.id).length}/{MARITIME_VICTORY_TARGET} VP · {Object.values(p.resources).reduce((a,b)=>a+b,0)} cards</span></div>)}</div>
-  <div className="seas-world"><MaritimeBoard board={board} match={match} sites={new Set(legal[effective])} mode={effective} source={source} preview={ghost?.target??null} zoom={zoom} pan={pan} onCamera={onCamera} onSite={id=>{if(!showTrade&&!showCards)place(effective,id);}}/>
-   <nav className="seas-camera" aria-label="Map controls"><button aria-label="Zoom out" onClick={()=>onCamera(clampZoom(zoom/1.25),pan)}>−</button><button aria-label="Zoom in" onClick={()=>onCamera(clampZoom(zoom*1.25),pan)}>+</button><button onClick={fit}>Fit</button><button onClick={()=>setJournal(v=>!v)}>Journal</button></nav>
+  <div className="seas-world">{active3D&&sceneBoard?<div className="seas-3d"><BoardScene3D board={sceneBoard} cameraControls={camera3D} onUnavailable={()=>{setWebglFailed(true);setRender3D(false);}} ambientPaused={paused||menu||waiting} pieces={{roads:(game??setup).roads.map(r=>({edgeId:r.edgeId,color:players.find(p=>p.id===r.playerId)!.color})),ships:(game??setup).ships.map(s=>({edgeId:s.edgeId,color:players.find(p=>p.id===s.playerId)!.color})),buildings:(game??setup).settlements.map(b=>({vertexId:b.vertexId,color:players.find(p=>p.id===b.playerId)!.color,kind:'kind' in b&&b.kind==='city'?'city':'settlement'}))}} legalVertices={effective==='settlement'||effective==='city'?legal[effective]:[]} legalEdges={effective==='road'||effective==='ship'||effective==='move'?legal[effective]:[]} legalTiles={effective==='threat'?legal.threat:[]} blockedEdges={[...pirateBlockedEdges(board,game?.pirateTile??initialPirateTile(board))]} pirateTile={game?.pirateTile??initialPirateTile(board)} robberTile={game?.development.robber} onSelect={s=>{if(showTrade||showCards)return;const kind=effective==='threat'?'tile':effective==='city'||effective==='settlement'?'vertex':'edge';if(s.kind===kind)place(effective,s.id);}}/></div>:<MaritimeBoard board={board} match={match} sites={new Set(legal[effective])} mode={effective} source={source} preview={ghost?.target??null} zoom={zoom} pan={pan} onCamera={onCamera} onSite={id=>{if(!showTrade&&!showCards)place(effective,id);}}/>}
+   <nav className="seas-camera" aria-label="Map controls"><button aria-label="Zoom out" onClick={()=>active3D?camera3D.current?.zoomBy(-.2):onCamera(clampZoom(zoom/1.25),pan)}>−</button><button aria-label="Zoom in" onClick={()=>active3D?camera3D.current?.zoomBy(.2):onCamera(clampZoom(zoom*1.25),pan)}>+</button><button onClick={fit}>Fit</button><button aria-label="Switch board renderer" onClick={()=>{setGhost(null);drag.current=null;setRender3D(v=>!v);setWebglFailed(false);}}>{active3D?'2D':'3D'}</button><button onClick={()=>setJournal(v=>!v)}>Journal</button></nav>
    {journal&&<section className="seas-journal"><strong>Expedition log</strong>{match.activity.slice(0,10).map((event,i)=><p key={i}>{event}</p>)}</section>}
    {(error||saveError)&&<div className="seas-notice" role="alert">{error||saveError}<button onClick={()=>setError('')}>Dismiss / retry</button></div>}
    {game?.winner!==null&&game?.winner!==undefined&&<div className="seas-notice"><h2>{players.find(p=>p.id===game.winner)?.name} wins!</h2><button onClick={leave}>Return to expeditions</button></div>}
