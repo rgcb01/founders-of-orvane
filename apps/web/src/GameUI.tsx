@@ -116,5 +116,5 @@ export function HomeMenu({onPlay,onGuide,onSettings,onExpansions,onContinue,onSa
    </div><p className="home-bottom">✦ OFFLINE FIRST · NO ACCOUNT REQUIRED · EVERY ISLAND IS UNIQUE ✦</p></div>
  </section>;
 }
-export function ExpansionRoadmap(){return <section className="panel expansion-roadmap"><h2>🌍 Expansions</h2>{EXPANSIONS.map(e=><div key={e.id}><span>{e.icon}</span><strong>{e.title}</strong><small>{e.status==='playable'?'Playable':e.status==='in-development'?'In development':'Planned'}</small></div>)}<p className="muted">The classic island remains playable independently. Uncharted Seas is not playable yet. Online is optional.</p></section>;}
+export function ExpansionRoadmap({onMaritime}:{onMaritime?:()=>void}={}){return <section className="panel expansion-roadmap"><h2>🌍 Expansions</h2>{EXPANSIONS.map(e=><div key={e.id}><span>{e.icon}</span><strong>{e.title}</strong><small>{e.status==='playable'?'Playable':e.status==='in-development'?'In development':'Planned'}</small>{e.id==='seas'&&e.status==='playable'&&onMaritime&&<button onClick={onMaritime}>Play · Beta</button>}</div>)}<p className="muted">The classic island remains playable independently. Uncharted Seas is available as a local beta. Online is optional.</p></section>;}
 
