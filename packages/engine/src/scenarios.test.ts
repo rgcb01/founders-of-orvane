@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {generateBoard,BASE_SCENARIO_ID,EXPANSIONS,SCENARIOS,playableScenario,generateScenarioBoard} from './index';
+import {generateBoard,generateArchipelago,MARITIME_SCENARIO_ID,generateMaritimeScenarioBoard,BASE_SCENARIO_ID,EXPANSIONS,SCENARIOS,playableScenario,generateScenarioBoard} from './index';
 
 describe('scenario registry',()=>{
  it('preserves classic seeded boards and legacy scenario identity',()=>{
@@ -17,9 +17,19 @@ describe('scenario registry',()=>{
   expect(base.playerCounts.map(base.boardSize)).toEqual(['standard','standard','extended','extended']);
  });
  it('does not activate planned or unknown content',()=>{
-  for(const id of ['uncharted-seas-v1','base-v2','__proto__',null,123]){
+  for(const id of ['base-v2','__proto__',null,123]){
    expect(playableScenario(id)).toBeUndefined();
    expect(()=>generateScenarioBoard(id,'test','standard')).toThrow();
+  }
+ });
+ it('activates maritime play without treating an archipelago as a classic board',()=>{
+  const seas=playableScenario(MARITIME_SCENARIO_ID)!;
+  expect(seas.boardKind).toBe('archipelago');
+  expect(seas.playerCounts).toEqual([3,4,5,6]);
+  for(const size of ['standard','extended'] as const){
+   expect(generateMaritimeScenarioBoard(MARITIME_SCENARIO_ID,'seas-registry',size)).toEqual(generateArchipelago('seas-registry',size));
+   expect(()=>generateScenarioBoard(MARITIME_SCENARIO_ID,'seas-registry',size)).toThrow();
+   expect(()=>generateMaritimeScenarioBoard(BASE_SCENARIO_ID,'seas-registry',size)).toThrow();
   }
  });
  it('uses unique IDs and registered expansion owners',()=>{
