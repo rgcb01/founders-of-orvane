@@ -3,7 +3,7 @@ import {applyGame,canBuy,canPlay,robberVictims,freeRoadSites,emptyResources,RESO
 import {resourceEmoji,resourceName} from './resources';
 import {CardArt} from './CardArt';
 import {ResourceFace} from './ResourceArt';
-export function DevelopmentPanel({board,game,onChange,selectedTile,selectedEdge,onSelectTile,humanActive}:{board:Board;game:GameState;onChange:(g:GameState)=>void;selectedTile?:string;selectedEdge?:string;onSelectTile:(id:string)=>void;humanActive:boolean}){
+export function DevelopmentPanel({board,game,onChange,selectedTile,selectedEdge,onSelectTile,humanActive,onAction}:{board:Board;game:GameState;onChange:(g:GameState)=>void;selectedTile?:string;selectedEdge?:string;onSelectTile:(id:string)=>void;humanActive:boolean;onAction?:(a:GameAction)=>void}){
  const [discard,setDiscard]=useState<Resources>(emptyResources);
  const [victim,setVictim]=useState<number|null>(null);
  const [first,setFirst]=useState<Resource>('forest'),[second,setSecond]=useState<Resource>('hill');
@@ -16,7 +16,7 @@ export function DevelopmentPanel({board,game,onChange,selectedTile,selectedEdge,
  const victims=validTarget?robberVictims(board,game,target):[];
  const chosen=victim!==null&&victims.includes(victim)?victim:victims[0]??null;
  const sites=freeRoadSites(board,game);
- const send=(a:GameAction)=>{try{onChange(applyGame(board,game,a));setDiscard(emptyResources());setError('');setVictim(null);}catch(e){setError(e instanceof Error?e.message:'Invalid action');}};
+ const send=(a:GameAction)=>{try{if(onAction)onAction(a);else onChange(applyGame(board,game,a));setDiscard(emptyResources());setError('');setVictim(null);}catch(e){setError(e instanceof Error?e.message:'Invalid action');}};
  return <section className="panel development-panel" id="development-actions"><h2>Development cards</h2>
  <div className="development-summary"><span>Deck · {d.deck.length}</span>{humanActive&&<span title="Played knights">⚔️ {d.knights[actor.id]}</span>}</div>
  {game.phase==='discard'&&pending&&<div className="trade-box"><strong>🥷 {pending.name}: discard {d.discards[pending.id]}</strong><p className="muted">Pass the device to this player.</p><div className="discard-progress">{Object.values(discard).reduce((a,b)=>a+b,0)} / {d.discards[pending.id]} selected</div><div className="trade-picker-cards">{RESOURCES.map(k=><div className="trade-pick" key={k}><button type="button" className="trade-pick-face" aria-label={'Discard '+resourceName[k]} disabled={discard[k]>=pending.resources[k]||Object.values(discard).reduce((a,b)=>a+b,0)>=d.discards[pending.id]} onClick={()=>setDiscard(v=>({...v,[k]:v[k]+1}))}><ResourceFace resource={k}/></button><div className="trade-pick-count"><button type="button" aria-label={'Undo discard '+resourceName[k]} disabled={!discard[k]} onClick={()=>setDiscard(v=>({...v,[k]:v[k]-1}))}>−</button><b>{discard[k]}/{pending.resources[k]}</b></div></div>)}</div><button disabled={Object.values(discard).reduce((a,b)=>a+b,0)!==d.discards[pending.id]} onClick={()=>send({kind:'discard',playerId:pending.id,resources:discard})}>Discard</button></div>}
