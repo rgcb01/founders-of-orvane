@@ -4,6 +4,7 @@ import {generateBoard,generateScenarioBoard,BASE_SCENARIO_ID,tilePosition,vertex
 import './style.css';
 import './tabletop.css';
 import './front-screen.css';
+import {MaritimeTable} from './MaritimeTable';
 
 import {BoardScene3D,GraphicsQualitySelect,readGraphicsQuality,persistGraphicsQuality,type GraphicsQuality,type BoardCameraControls} from './BoardScene3D';
 import {DevelopmentPanel} from './DevelopmentPanel';
@@ -66,7 +67,7 @@ function App(){
  const [follow,setFollow]=useState(prefs.follow);
  const cameraFrame=useRef<number|null>(null);
  const heard=useRef<VisualEvent|null>(null);
- const [menu,setMenu]=useState<'home'|'setup'|'guide'|'expansions'|'saves'|'profile'>('home');
+ const [menu,setMenu]=useState<'home'|'setup'|'guide'|'expansions'|'saves'|'profile'|'maritime'>('home');
  const [panel,setPanel]=useState<Panel>('info');
  const [drawerOpen,setDrawerOpen]=useState(false);
  const [pauseMenuOpen,setPauseMenuOpen]=useState(false);
@@ -424,6 +425,7 @@ function App(){
    }
  }
  const viewW=bounds.w/zoom,viewH=bounds.h/zoom;
+ if(!view&&menu==='maritime')return <MaritimeTable onBack={()=>setMenu('expansions')}/>;
  return <main className={view?"in-match":menu==="home"?"front-menu":menu==="setup"?"lobby-screen":""} data-coach-focus={coachOpen?coachFocus??undefined:undefined} data-dice={loadout.dice} data-card-back={loadout.cardBack} data-board-theme={loadout.board}>
   <header><div><p className="eyebrow">ORVANE / FIELD NOTES</p><h1>Founders of Orvane</h1><p className="subtitle">Build. Trade. Explore. Prosper.</p></div><div className="header-actions"><span className="version">v1.1.0-beta.1</span>{view&&<>{document.fullscreenEnabled&&<button aria-label="Toggle fullscreen" aria-pressed={fullscreen} title="Fullscreen" onClick={toggleFullscreen}>⛶</button>}<button aria-label="Pause menu" aria-expanded={pauseMenuOpen} onClick={()=>setPauseMenuOpen(true)}>☰</button></>}<button aria-label={audio.settings.enabled?"Mute sound":"Enable sound"} aria-pressed={audio.settings.enabled} onClick={audio.toggle}>{audio.settings.enabled?"🔊":"🔇"}</button>{view&&<button aria-label="Guided tutorial" aria-expanded={coachOpen} aria-pressed={tutorial.enabled&&coachOpen} onClick={activateTutorial}>🧭</button>}{view&&<button aria-expanded={guideOpen} aria-label="Game guide" onClick={()=>setGuideOpen(v=>!v)}>📖</button>}<button aria-expanded={soundOpen} onClick={()=>setSoundOpen(v=>!v)}>⚙️</button></div></header>
   {soundOpen&&<section className="setup-bar sound-settings"><label>Graphics quality <GraphicsQualitySelect value={graphicsQuality} onChange={changeGraphicsQuality}/></label><label><input type="checkbox" aria-label="Enable game sound" checked={audio.settings.enabled} onChange={audio.toggle}/> Game sound</label><label>🔊 Effects volume <input aria-label="Effects volume" type="range" min={0} max={100} value={Math.round(audio.settings.volume*100)} onChange={e=>audio.setVolume(Number(e.target.value)/100)}/></label><label><input type="checkbox" checked={audio.settings.bots} onChange={audio.toggleBots}/> Bot sounds</label><label><input type="checkbox" checked={audio.settings.music} onChange={audio.toggleMusic}/> 🎵 Ambient music</label><label>Music volume <input aria-label="Music volume" type="range" min={0} max={100} value={Math.round(audio.settings.musicVolume*100)} onChange={e=>audio.setMusicVolume(Number(e.target.value)/100)}/></label>{typeof navigator.vibrate==='function'&&<label><input type="checkbox" checked={audio.settings.haptic} onChange={audio.toggleHaptic}/> Haptics</label>}<button onClick={()=>{void audio.unlock().then(()=>audio.play('trade'));}}>Test sound</button><span className="muted">{audio.ready?'Audio ready':'Tap to activate audio'}</span></section>}
@@ -434,7 +436,7 @@ function App(){
   {!view&&menu==='saves'&&<SavedGames onRestore={restoreLocal} library={library} onResume={resume} onDelete={deleteSave} onBack={()=>setMenu('home')}/>}
   {!view&&menu==='home'&&<section className="setup-bar install-bar"><div><strong>{pwa.installed?'📱 Installed':pwa.offline?'🛜 Offline':pwa.ready?'✓ Offline ready':'📱 Play anywhere'}</strong><p className="muted">{pwa.error?'Offline setup failed. Reload when connected.':pwa.installed?'Open Orvane from your home screen.':pwa.canInstall?'Install for quick access.':'On iPhone: Safari → Share → Add to Home Screen.'}</p></div>{pwa.canInstall&&!pwa.installed&&<button onClick={()=>{void pwa.install().catch(()=>{});}}>Install</button>}</section>}
   {!view&&menu==='guide'&&<section className="panel"><button onClick={()=>setMenu('home')}>← Main menu</button><h2>📖 How to play</h2><Guide/><button onClick={()=>{setForceGuided(true);setMenu("setup");}}>🧭 Practice in a guided game</button></section>}
-  {!view&&menu==='expansions'&&<><button onClick={()=>setMenu('home')}>← Main menu</button><ExpansionRoadmap/></>}
+  {!view&&menu==='expansions'&&<><button onClick={()=>setMenu('home')}>← Main menu</button><ExpansionRoadmap/><button onClick={()=>setMenu('maritime')}>⛵ Open Uncharted Seas experimental table</button></>}
   {view&&guideOpen&&<section className="panel match-guide" role="dialog" aria-label="How to play"><div className="overlay-heading"><h2>📖 How to play</h2><button aria-label="Close guide" onClick={()=>setGuideOpen(false)}>✕</button></div><Guide phase={game?.phase??setup?.phase}/></section>}
   {(view||menu==='setup')&&<>
   {!setup&&<div className="setup-heading"><button onClick={()=>setMenu('home')}>← Main menu</button><div><p className="eyebrow">CHART YOUR EXPEDITION</p><h2>New game</h2></div></div>}
