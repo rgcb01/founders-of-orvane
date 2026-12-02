@@ -6,7 +6,7 @@ import './tabletop.css';
 import './front-screen.css';
 import {MaritimeTable} from './MaritimeTable';
 import {newMaritimeMatch} from './newMaritimeMatch';
-import {readMaritimeLibrary,removeMaritimeMatch,latestMaritimeMatch,type MaritimeLibrary,type MaritimeSavedMatch} from './maritimePersistence';
+import {readMaritimeLibrary,removeMaritimeMatch,latestMaritimeMatch,MARITIME_SAVE_KEY,type MaritimeLibrary,type MaritimeSavedMatch} from './maritimePersistence';
 import {MaritimeLobbyPreview} from './MaritimeLobbyPreview';
 
 import {BoardScene3D,GraphicsQualitySelect,readGraphicsQuality,persistGraphicsQuality,type GraphicsQuality,type BoardCameraControls} from './BoardScene3D';
@@ -165,7 +165,7 @@ function App(){
  const loadout=profile&&progress?effectiveLoadout(profile.loadout,progress):DEFAULT_LOADOUT;
  const audio=useGameAudio(loadout.music);
  const preferences:Preferences={count,humans,difficulty,pace,follow};
- useEffect(()=>{const load=()=>{try{setLibrary(readLibrary(localStorage));setStorageError('');}catch(e){setStorageError(e instanceof Error?e.message:'Storage unavailable');}};load();const changed=(e:StorageEvent)=>{if(e.key===SAVE_KEY)load();};window.addEventListener('storage',changed);return()=>window.removeEventListener('storage',changed);},[]);
+ useEffect(()=>{const load=()=>{try{setLibrary(readLibrary(localStorage));setStorageError('');}catch(e){setStorageError(e instanceof Error?e.message:'Storage unavailable');}};load();const changed=(e:StorageEvent)=>{if(e.key===SAVE_KEY)load();if(e.key===MARITIME_SAVE_KEY||e.key===null){try{setMaritimeLibrary(readMaritimeLibrary(localStorage));}catch(e){setStorageError(e instanceof Error?e.message:'Unable to read maritime saves');}}};window.addEventListener('storage',changed);return()=>window.removeEventListener('storage',changed);},[]);
  useEffect(()=>{try{localStorage.setItem(PREF_KEY,JSON.stringify(preferences));}catch{}},[count,humans,difficulty,pace,follow]);
  useLayoutEffect(()=>{
    if(!matchId||!setup)return;
@@ -183,7 +183,7 @@ function App(){
  const leave=()=>{if(storageError&&!window.confirm('Saving failed. Leave anyway?'))return false;setMatchId(null);setSavedAt(null);setMenu('home');setDrawerOpen(false);setPauseMenuOpen(false);setGame(null);setSetup(null);setSelection(null);setBotError('');setActivity([]);setCoachOpen(false);setCoachFocus(null);setTutorial(newTutorial());setRevealedSeat(null);previousDecision.current=null;setVisualQueue([]);setPaused(false);setStepRequested(false);attempts.current={turn:0,count:0};return true;};
  const deleteSave=(id:string)=>{try{setLibrary(removeMatch(localStorage,id));setStorageError('');}catch(e){setStorageError(e instanceof Error?e.message:'Could not delete saved game');}};
  const refreshMaritime=()=>{try{setMaritimeLibrary(readMaritimeLibrary(localStorage));}catch(e){setStorageError(e instanceof Error?e.message:'Unable to read maritime saves');}};
- const resumeMaritime=(m:MaritimeSavedMatch)=>{setMaritimeMatch(m);setScenario(MARITIME_SCENARIO_ID);setMenu('maritime');};
+ const resumeMaritime=(m:MaritimeSavedMatch)=>{const p=m.preferences;setCount(p.count);setHumans(p.humans);setDifficulty(p.difficulty);setPace(p.pace);setFollow(p.follow);setSize(m.size);setSeed(m.seed);setDraft(m.seed);setMaritimeMatch(m);setScenario(MARITIME_SCENARIO_ID);setMenu('maritime');};
  const deleteMaritime=(id:string)=>{try{setMaritimeLibrary(removeMaritimeMatch(localStorage,id));setStorageError('');}catch(e){setStorageError(e instanceof Error?e.message:'Could not delete maritime save');}};
  const restoreLocal=(b:Backup)=>{
    refreshMaritime();
