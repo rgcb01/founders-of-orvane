@@ -5,7 +5,7 @@ import {ResourceFace} from './ResourceArt';
 function TradeCards({bundle}:{bundle:Resources}){return <div className="trade-card-lane" aria-label={describe(bundle)||'No cards'}>{RESOURCES.filter(k=>bundle[k]>0).map(k=><span className="trade-mini-card" key={k}><ResourceFace resource={k}/><b className="deck-count">{bundle[k]}</b></span>)}</div>;}
 
 const describe=(b:Resources)=>RESOURCES.filter(k=>b[k]).map(k=>resourceEmoji[k]+' '+b[k]).join(' + ');
-export function TradePanel({board,game,onChange,humanActive}:{board:Board;game:GameState;onChange:(s:GameState)=>void;humanActive:boolean}){
+export function TradePanel({board,game,onChange,humanActive,onAction}:{board:Board;game:GameState;onChange:(s:GameState)=>void;humanActive:boolean;onAction?:(a:TradeAction)=>void}){
  const [give,setGive]=useState<Resource>('forest'),[want,setWant]=useState<Resource>('hill');
  const [target,setTarget]=useState(game.players.find(p=>p.id!==game.active)!.id);
  const [offerGive,setOfferGive]=useState<Resources>(emptyResources),[offerWant,setOfferWant]=useState<Resources>(emptyResources);
@@ -15,7 +15,7 @@ export function TradePanel({board,game,onChange,humanActive}:{board:Board;game:G
  const offer=game.offer;
  const responder=offer?game.players.find(p=>p.id===offer.to):undefined;
  const rate=tradeRate(board,game,game.active,give);
- const send=(action:TradeAction)=>{try{onChange(applyGame(board,game,action));setError('');setOfferGive(emptyResources());setOfferWant(emptyResources());}catch(e){setError(e instanceof Error?e.message:'Invalid trade');}};
+ const send=(action:TradeAction)=>{try{if(onAction)onAction(action);else onChange(applyGame(board,game,action));setError('');setOfferGive(emptyResources());setOfferWant(emptyResources());}catch(e){setError(e instanceof Error?e.message:'Invalid trade');}};
  const submit=(e:FormEvent)=>{e.preventDefault();send(offer?{kind:'counter',playerId:offer.to,give:offerGive,want:offerWant}:{kind:'offer',playerId:game.active,to:target,give:offerGive,want:offerWant});};
  const disabled=game.phase!=='action';
  const panel=useRef<HTMLElement|null>(null);
