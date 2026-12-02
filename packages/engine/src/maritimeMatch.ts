@@ -19,7 +19,7 @@ export type MaritimeMatchAction=GameAction|BuildShipAction|MoveShipAction|BuildI
 
 /** Land-only projection for shared classic production, trade and card mechanics.
  * The original archipelago remains the authority for ships and mixed routes. */
-function landBoard(board:ArchipelagoBoard,homeOnly=false):Board{
+export function maritimeLandBoard(board:ArchipelagoBoard,homeOnly=false):Board{
  const tiles=board.tiles.flatMap(t=>t.terrain==='sea'||(homeOnly&&t.islandId!=='home')?[]:[{id:t.id,q:t.q,r:t.r,terrain:t.terrain,number:t.number,vertices:[...t.vertices],edges:[...t.edges]}]);
  const ids=new Set(tiles.map(t=>t.id));
  const vertices=board.vertices.filter(v=>v.tiles.some(id=>ids.has(id))).map(v=>({id:v.id,x:v.x,y:v.y,tiles:v.tiles.filter(id=>ids.has(id))}));
@@ -30,35 +30,35 @@ function landBoard(board:ArchipelagoBoard,homeOnly=false):Board{
  return {seed:board.seed,size:board.size,tiles,vertices,edges,harbors};
 }
 export function createMaritimeSetup(board:ArchipelagoBoard,count:PlayerCount,firstPlayer=0):MaritimeSetupState{
- return {...createSetup(landBoard(board,true),count,firstPlayer),ships:[]};
+ return {...createSetup(maritimeLandBoard(board,true),count,firstPlayer),ships:[]};
 }
 export function maritimeSetupSites(board:ArchipelagoBoard,state:MaritimeSetupState,kind:MaritimeSetupAction['kind']):string[]{
- if(kind==='settlement')return legalSettlements(landBoard(board,true),state);
+ if(kind==='settlement')return legalSettlements(maritimeLandBoard(board,true),state);
  if(state.phase!=='road'||state.pendingVertex===null)return [];
  const occupied=new Set([...state.roads,...state.ships].map(p=>p.edgeId));
- if(kind==='road')return legalRoads(landBoard(board,true),state).filter(id=>!occupied.has(id));
+ if(kind==='road')return legalRoads(maritimeLandBoard(board,true),state).filter(id=>!occupied.has(id));
  const pirate=pirateBlockedEdges(board,initialPirateTile(board));
  return board.edges.filter(e=>e.kind!=='land'&&!occupied.has(e.id)&&!pirate.has(e.id)&&(e.a===state.pendingVertex||e.b===state.pendingVertex)).map(e=>e.id);
 }
 export function applyMaritimeSetup(board:ArchipelagoBoard,state:MaritimeSetupState,action:MaritimeSetupAction):MaritimeSetupState{
  if(activePlayer(state)!==action.playerId||!maritimeSetupSites(board,state,action.kind).includes(action.id))throw new Error('Illegal maritime setup');
- if(action.kind!=='ship')return {...state,...applySetup(landBoard(board,true),state,{kind:action.kind,id:action.id,playerId:action.playerId})};
+ if(action.kind!=='ship')return {...state,...applySetup(maritimeLandBoard(board,true),state,{kind:action.kind,id:action.id,playerId:action.playerId})};
  const step=state.step+1;
  return {...state,step,phase:step===state.order.length?'complete':'settlement',pendingVertex:null,ships:[...state.ships,{edgeId:action.id,playerId:action.playerId}]};
 }
 export function startMaritimeMatch(board:ArchipelagoBoard,setup:MaritimeSetupState,random:()=>number=Math.random):MaritimeMatchState{
- return evaluateMaritimeVictory(board,{...startGame(landBoard(board),setup,random),scenario:'uncharted-seas-v1',ships:setup.ships.map(s=>({...s})),pirateTile:initialPirateTile(board),pirateResume:'action',discoveredIslands:{}});
+ return evaluateMaritimeVictory(board,{...startGame(maritimeLandBoard(board),setup,random),scenario:'uncharted-seas-v1',ships:setup.ships.map(s=>({...s})),pirateTile:initialPirateTile(board),pirateResume:'action',discoveredIslands:{}});
 }
-function roadBoard(board:ArchipelagoBoard,state:MaritimeMatchState):Board{
- const land=landBoard(board),occupied=new Set(state.ships.map(s=>s.edgeId));
- return {...land,edges:land.edges.filter(e=>!occupied.has(e.id))};
+export function maritimeRoadBoard(board:ArchipelagoBoard,state:MaritimeMatchState):Board{
+ const land=maritimeLandBoard(board),occupied=new Set(state.ships.map(s=>s.edgeId));
+ return {...land,edges:land.edges.filter(e=>!occupied.has(e.id)),harbors:land.harbors.filter(h=>!occupied.has(h.edgeId))};
 }
 export function maritimeRoadSites(board:ArchipelagoBoard,state:MaritimeMatchState):string[]{
- return legalBuilds(roadBoard(board,state),state,'road');
+ return legalBuilds(maritimeRoadBoard(board,state),state,'road');
 }
 export function maritimeFreeRouteSites(board:ArchipelagoBoard,state:MaritimeMatchState,kind:'road'|'ship'):string[]{
  if(state.phase!=='freeRoad'||state.development.freeRoads<=0)return [];
- return kind==='road'?freeRoadSites(roadBoard(board,state),state):remainingShips(state,state.active)>0?shipConnectionSites(board,state,state.active):[];
+ return kind==='road'?freeRoadSites(maritimeRoadBoard(board,state),state):remainingShips(state,state.active)>0?shipConnectionSites(board,state,state.active):[];
 }
 export function maritimePlayerScore(board:ArchipelagoBoard,state:MaritimeMatchState,id:number,revealHidden=false):number{
  const buildings=state.settlements.filter(b=>b.playerId===id).reduce((n,b)=>n+(b.kind==='city'?2:1),0);
@@ -95,7 +95,7 @@ export function applyMaritimeMatch(board:ArchipelagoBoard,state:MaritimeMatchSta
   next={...state,phase:'freeRoad',development:{...state.development,played:true,resume:state.phase as 'roll'|'action',freeRoads:2,hands:{...state.development.hands,[action.playerId]:state.development.hands[action.playerId].filter(c=>c.id!==card.id)}}};
   if(!maritimeFreeRouteSites(board,next,'road').length&&!maritimeFreeRouteSites(board,next,'ship').length)throw new Error('No legal route sites');
  }else{
-  const land=action.kind==='build'?roadBoard(board,state):landBoard(board);
+  const land=action.kind==='build'?maritimeRoadBoard(board,state):maritimeLandBoard(board);
   next={...state,...applyBaseAction(land,state,action)};
  }
  // Seven, completed discards and knight actions all enter the same threat window.
