@@ -91,9 +91,11 @@ export function produce(board:Board,state:GameState,total:number):Pick<GameState
 }
 export function applyGame(board:Board,state:GameState,action:GameAction):GameState {
  if(state.phase==='finished')throw new Error('Game is finished');
- return evaluateVictory(board,applyAction(board,state,action));
+ return evaluateVictory(board,applyBaseAction(board,state,action));
 }
-function applyAction(board:Board,state:GameState,action:GameAction):GameState {
+/** Internal rules transition shared by scenario-specific reducers; callers must evaluate their own victory rules. */
+export function applyBaseAction(board:Board,state:GameState,action:GameAction):GameState {
+ if(state.phase==='finished')throw new Error('Game is finished');
  if(action.kind==='discard'||action.kind==='moveRobber'||action.kind==='buyCard'||action.kind==='playCard'||action.kind==='freeRoad')return applyDevelopment(board,state,action);
  if(action.kind!=='roll'&&action.kind!=='build'&&action.kind!=='end')return applyTrade(board,state,action);
  if(state.offer)throw new Error('Resolve pending offer first');
