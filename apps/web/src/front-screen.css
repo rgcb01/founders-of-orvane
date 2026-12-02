@@ -56,3 +56,12 @@ main.lobby-screen{width:100%;max-width:none;min-height:100dvh;margin:0;padding:2
  .lobby-screen>.toolbar,.lobby-screen>.lobby,.lobby-screen>.turn-bar{padding:10px;gap:8px}
  .lobby-screen .board-panel{min-height:390px}
 }
+
+.scenario-options{display:grid;grid-template-columns:1fr;gap:6px}
+.scenario-options button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px}
+.scenario-options button>span:first-child{font-size:1.35rem}
+.scenario-options button>span:last-child{display:grid;gap:3px}
+.scenario-options small{font-size:.72rem;font-weight:400;opacity:.85}
+.scenario-preview .map-top{justify-content:space-between;padding:12px;align-items:center}
+.scenario-preview .map-top>span:last-child{font-size:.8rem}
+.scenario-preview .scenario-note{margin:0;padding:10px 14px;text-align:center;background:#173336e8;font-size:.8rem;color:#e8dbc1}
