@@ -122,3 +122,5 @@ export * from './ships';
 export * from './maritimeRoutes';
 
 export * from './islandSettlements';
+
+export * from './pirate';
