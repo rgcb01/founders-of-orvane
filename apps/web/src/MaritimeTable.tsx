@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useMemo,useState,useRef,type PointerEvent,type KeyboardEvent} from 'react';
-import {generateArchipelago,initialPirateTile,pirateBlockedEdges,tilePosition,vertexPosition,createMaritimeSetup,applyMaritimeSetup,maritimeSetupSites,startMaritimeMatch,applyMaritimeMatch,maritimeLandBoard,maritimeRoadSites,maritimeFreeRouteSites,maritimePlayerScore,MARITIME_VICTORY_TARGET,legalIslandSettlements,legalIslandCities,legalShipBuilds,legalShipMoveTargets,movableShips,legalPirateTiles,pirateVictims,robberVictims,activePlayer,decisionPlayer,chooseMaritimeSetupAction,chooseMaritimeMatchAction,rollDice,chooseFirstPlayer,remainingShips,type ArchipelagoBoard,type PlayerCount,type Difficulty,type MaritimeMatchAction,type MaritimeSetupAction} from '@orvane/engine';
+import {generateMaritimeScenarioBoard,initialPirateTile,pirateBlockedEdges,tilePosition,vertexPosition,createMaritimeSetup,applyMaritimeSetup,maritimeSetupSites,startMaritimeMatch,applyMaritimeMatch,maritimeLandBoard,maritimeRoadSites,maritimeFreeRouteSites,maritimePlayerScore,MARITIME_VICTORY_TARGET,legalIslandSettlements,legalIslandCities,legalShipBuilds,legalShipMoveTargets,movableShips,legalPirateTiles,pirateVictims,robberVictims,activePlayer,decisionPlayer,rollDice,chooseFirstPlayer,remainingShips,type ArchipelagoBoard,type PlayerCount,type Difficulty,type MaritimeMatchAction,type MaritimeSetupAction} from '@orvane/engine';
 import {readMaritimeLibrary,saveMaritimeMatch,removeMaritimeMatch,MARITIME_SCENARIO_ID,type MaritimeSavedMatch} from './maritimePersistence';
 import {readPreferences,DEFAULT_PREFS} from './persistence';
 import {TradePanel} from './TradePanel';
@@ -12,6 +12,7 @@ import {clampZoom,clampPan,worldAt,panAroundWorld,dragPan,nearestVertex,nearestE
 import {BoardScene3D,type BoardCameraControls} from './BoardScene3D';
 import type {DiceImpulse} from './PhysicalDice';
 import {maritimeSceneBoard} from './maritimeSceneBoard';
+import {BotClient} from './botClient';
 import './maritime-table.css';
 
 type Piece='settlement'|'city'|'road'|'ship';
@@ -69,6 +70,10 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
  const [render3D,setRender3D]=useState(true),[webglFailed,setWebglFailed]=useState(false);
  const camera3D=useRef<BoardCameraControls|null>(null);
  const active3D=render3D&&!webglFailed;
+ const botClient=useRef<BotClient|null>(null);
+ useEffect(()=>()=>{botClient.current?.dispose();botClient.current=null;},[]);
+ const [hidden,setHidden]=useState(()=>document.hidden);
+ useEffect(()=>{const change=()=>setHidden(document.hidden);document.addEventListener('visibilitychange',change);return()=>document.removeEventListener('visibilitychange',change);},[]);
  const [rolling,setRolling]=useState<{id:number;values:[number,number];impulse?:DiceImpulse}|null>(null);
  const rollSequence=useRef(0);
  const rollGesture=useRef<{id:number;x:number;y:number}|null>(null);
@@ -79,7 +84,7 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
  const onCamera=(z:number,p:Point)=>{setZoom(z);if(board){const ps=board.vertices.map(point),xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);setPan(clampPan({x:Math.min(...xs)-18,y:Math.min(...ys)-18,w:Math.max(...xs)-Math.min(...xs)+36,h:Math.max(...ys)-Math.min(...ys)+36},z,p));}else setPan(p);};
  const fit=()=>{onCamera(1,{x:0,y:0});camera3D.current?.reset();};
  const suppressBuildClick=useRef(false);
- const board=useMemo(()=>match?generateArchipelago(match.seed,match.size):null,[match?.seed,match?.size]);
+ const board=useMemo(()=>match?generateMaritimeScenarioBoard(MARITIME_SCENARIO_ID,match.seed,match.size):null,[match?.seed,match?.size]);
  const land=useMemo(()=>board?maritimeLandBoard(board):null,[board]);
  const sceneBoard=useMemo(()=>board?maritimeSceneBoard(board):null,[board]);
  const game=match?.game??null,setup=match?.setup;
@@ -114,13 +119,30 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
  useEffect(()=>{fit();setMenu(false);setJournal(false);},[match?.id]);
  useEffect(()=>{const key=(e:globalThis.KeyboardEvent)=>{if(e.key==='Escape'&&match){setPanel(null);setJournal(false);setMenu(v=>!v);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[match?.id]);
  useEffect(()=>{
-  if(!match||!board||decision===null||human||paused||menu||error||rolling)return;
-  const timer=window.setTimeout(()=>safe(()=>{const options={difficulty:match.preferences.difficulty,offers:match.attempts.count};if(game){const action=chooseMaritimeMatchAction(board,game,options);if(!action)throw Error('Bot has no legal action');applyAction(action);}else{const action=chooseMaritimeSetupAction(board,match.setup,options);if(!action)throw Error('Bot has no legal setup');applySetupAction(action);}}),match.preferences.pace==='turbo'?30:match.preferences.pace==='normal'?250:650);
-  return()=>window.clearTimeout(timer);
- },[match,board,decision,human,paused,menu,error,rolling]);
- const start=()=>safe(()=>{const value=seed.trim();if(!value||value.length>80)throw Error('Enter a valid seed');const size=prefs.count<=4?'standard':'extended',b=generateArchipelago(value,size),now=Date.now();setReady(null);setPaused(false);setPanel(null);setMatch({schema:1,scenario:MARITIME_SCENARIO_ID,mapRevision:1,id:crypto.randomUUID(),seed:value,size,preferences:{...prefs},createdAt:now,updatedAt:now,setup:createMaritimeSetup(b,prefs.count,chooseFirstPlayer(prefs.count)),game:null,activity:[],attempts:{turn:0,count:0}});});
+  if(!match||!board||decision===null||human||paused||menu||error||rolling||hidden)return;
+  let cancelled=false,started=false;
+  const client=botClient.current??(botClient.current=new BotClient());
+  const timer=window.setTimeout(async()=>{
+   started=true;
+   try{
+    if(game){
+     const answer=await client.request({kind:'maritime-game',board,state:game,difficulty:match.preferences.difficulty,offers:match.attempts.turn===game.turn?match.attempts.count:0});
+     if(cancelled)return;
+     if(answer.kind!=='maritime-game'||!answer.action)throw Error('Bot has no legal action');
+     applyAction(answer.action);
+    }else{
+     const answer=await client.request({kind:'maritime-setup',board,state:match.setup,difficulty:match.preferences.difficulty});
+     if(cancelled)return;
+     if(answer.kind!=='maritime-setup'||!answer.action)throw Error('Bot has no legal setup');
+     applySetupAction(answer.action);
+    }
+   }catch(e){if(!cancelled)setError(e instanceof Error?e.message:'Bot action failed');}
+  },match.preferences.pace==='turbo'?30:match.preferences.pace==='normal'?250:650);
+  return()=>{cancelled=true;window.clearTimeout(timer);if(started)client.cancel();};
+ },[match,board,decision,human,paused,menu,error,rolling,hidden]);
+ const start=()=>safe(()=>{const value=seed.trim();if(!value||value.length>80)throw Error('Enter a valid seed');const size=prefs.count<=4?'standard':'extended',b=generateMaritimeScenarioBoard(MARITIME_SCENARIO_ID,value,size),now=Date.now();setReady(null);setPaused(false);setPanel(null);setMatch({schema:1,scenario:MARITIME_SCENARIO_ID,mapRevision:1,id:crypto.randomUUID(),seed:value,size,preferences:{...prefs},createdAt:now,updatedAt:now,setup:createMaritimeSetup(b,prefs.count,chooseFirstPlayer(prefs.count)),game:null,activity:[],attempts:{turn:0,count:0}});});
  const leave=()=>{if(saveError&&!window.confirm('Saving failed. Leave anyway?'))return;setMatch(null);setRolling(null);setPanel(null);setMenu(false);setReady(null);setError('');};
- if(!match||!board||!land||!setup)return <main className="seas-lobby"><header><div><p className="eyebrow">ORVANE / EXPANSION PREVIEW</p><h1>Uncharted Seas</h1></div><button onClick={onBack}>← Main menu</button></header><section className="panel"><h2>Chart your expedition</h2><div className="sizes"><label>Players <select value={prefs.count} onChange={e=>{const count=Number(e.target.value) as PlayerCount;setPrefs(p=>({...p,count,humans:Math.min(count,p.humans)}));}}>{[3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label><label>Humans <select value={prefs.humans} onChange={e=>setPrefs(p=>({...p,humans:Number(e.target.value)}))}>{Array.from({length:prefs.count},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label><label>AI <select value={prefs.difficulty} onChange={e=>setPrefs(p=>({...p,difficulty:e.target.value as Difficulty}))}>{['easy','normal','hard','expert'].map(d=><option key={d}>{d}</option>)}</select></label><label>Seed <input maxLength={80} value={seed} onChange={e=>setSeed(e.target.value)}/></label><button onClick={start}>Start maritime game</button></div><p className="muted">Experimental 3D / 2D table · 13 victory points · local play</p></section>{(error||saveError)&&<p role="alert">{error||saveError}</p>}<section className="panel"><h2>Saved maritime games</h2>{library.matches.length===0&&<p>No saved expeditions.</p>}{library.matches.map(m=><div key={m.id} className="sizes"><span>{m.seed} · {m.preferences.count} players · {m.game?.phase??'setup'}</span><button onClick={()=>{setReady(null);setPaused(false);setError('');setMatch(m);}}>Resume</button><button onClick={()=>safe(()=>{if(window.confirm('Delete this expedition?'))setLibrary(removeMaritimeMatch(localStorage,m.id));})}>Delete</button></div>)}</section></main>;
+ if(!match||!board||!land||!setup)return <main className="seas-lobby"><header><div><p className="eyebrow">ORVANE / UNCHARTED SEAS</p><h1>Uncharted Seas</h1></div><button onClick={onBack}>← Main menu</button></header><section className="panel"><h2>Chart your expedition</h2><div className="sizes"><label>Players <select value={prefs.count} onChange={e=>{const count=Number(e.target.value) as PlayerCount;setPrefs(p=>({...p,count,humans:Math.min(count,p.humans)}));}}>{[3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label><label>Humans <select value={prefs.humans} onChange={e=>setPrefs(p=>({...p,humans:Number(e.target.value)}))}>{Array.from({length:prefs.count},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label><label>AI <select value={prefs.difficulty} onChange={e=>setPrefs(p=>({...p,difficulty:e.target.value as Difficulty}))}>{['easy','normal','hard','expert'].map(d=><option key={d}>{d}</option>)}</select></label><label>Seed <input maxLength={80} value={seed} onChange={e=>setSeed(e.target.value)}/></label><button onClick={start}>Start maritime game</button></div><p className="muted">Beta · 3D / 2D table · 13 victory points · local play</p></section>{(error||saveError)&&<p role="alert">{error||saveError}</p>}<section className="panel"><h2>Saved maritime games</h2>{library.matches.length===0&&<p>No saved expeditions.</p>}{library.matches.map(m=><div key={m.id} className="sizes"><span>{m.seed} · {m.preferences.count} players · {m.game?.phase??'setup'}</span><button onClick={()=>{setReady(null);setPaused(false);setError('');setMatch(m);}}>Resume</button><button onClick={()=>safe(()=>{if(window.confirm('Delete this expedition?'))setLibrary(removeMaritimeMatch(localStorage,m.id));})}>Delete</button></div>)}</section></main>;
  const legal:Record<Mode,string[]>={settlement:[],city:[],road:[],ship:[],move:[],threat:[]};
  if(canAct&&!game){legal.settlement=maritimeSetupSites(board,setup,'settlement');legal.road=maritimeSetupSites(board,setup,'road');legal.ship=maritimeSetupSites(board,setup,'ship');}
  if(canAct&&game&&!game.offer){
@@ -159,7 +181,7 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
  const showTrade=!!game&&canAct&&(!!game.offer||panel==='trade'&&game.phase==='action');
  const showCards=!!game&&canAct&&!game.offer&&(game.phase==='discard'||panel==='cards'&&(game.phase==='action'||game.phase==='roll'));
  return <main className="seas-table">
-  <div className="seas-heading"><strong>⛵ Uncharted Seas <small>Experimental</small></strong><span role="status">{saveError?'Not saved':'Saved locally'} · {game?`Turn ${game.turn} · ${game.phase}`:`Setup ${setup.step+1}/${setup.order.length}`}</span><button aria-label="Match menu" onClick={()=>setMenu(true)}>☰</button></div>
+  <div className="seas-heading"><strong>⛵ Uncharted Seas <small>Beta</small></strong><span role="status">{saveError?'Not saved':'Saved locally'} · {game?`Turn ${game.turn} · ${game.phase}`:`Setup ${setup.step+1}/${setup.order.length}`}</span><button aria-label="Match menu" onClick={()=>setMenu(true)}>☰</button></div>
   <div className="seas-players">{players.map(p=><div key={p.id} className={p.id===decision?'seas-active':''} style={{borderColor:p.color}}><strong>{p.name}</strong><span>{game?maritimePlayerScore(board,game,p.id):setup.settlements.filter(b=>b.playerId===p.id).length}/{MARITIME_VICTORY_TARGET} VP · {Object.values(p.resources).reduce((a,b)=>a+b,0)} cards</span></div>)}</div>
   <div className="seas-world">{active3D&&sceneBoard?<div className="seas-3d"><BoardScene3D board={sceneBoard} cameraControls={camera3D} diceRoll={rolling?{values:rolling.values,duration:2000,impulse:rolling.impulse,onComplete:()=>finishRoll(rolling.id)}:undefined} onUnavailable={()=>{setWebglFailed(true);setRender3D(false);}} ambientPaused={paused||menu||waiting||match.preferences.pace==='turbo'} pieces={{roads:(game??setup).roads.map(r=>({edgeId:r.edgeId,color:players.find(p=>p.id===r.playerId)!.color})),ships:(game??setup).ships.map(s=>({edgeId:s.edgeId,color:players.find(p=>p.id===s.playerId)!.color})),buildings:(game??setup).settlements.map(b=>({vertexId:b.vertexId,color:players.find(p=>p.id===b.playerId)!.color,kind:'kind' in b&&b.kind==='city'?'city':'settlement'}))}} legalVertices={effective==='settlement'||effective==='city'?legal[effective]:[]} legalEdges={effective==='road'||effective==='ship'||effective==='move'?legal[effective]:[]} legalTiles={effective==='threat'?legal.threat:[]} blockedEdges={[...pirateBlockedEdges(board,game?.pirateTile??initialPirateTile(board))]} pirateTile={game?.pirateTile??initialPirateTile(board)} robberTile={game?.development.robber} onSelect={s=>{if(showTrade||showCards)return;const kind=effective==='threat'?'tile':effective==='city'||effective==='settlement'?'vertex':'edge';if(s.kind===kind)place(effective,s.id);}}/></div>:<MaritimeBoard board={board} match={match} sites={new Set(legal[effective])} mode={effective} source={source} preview={ghost?.target??null} zoom={zoom} pan={pan} onCamera={onCamera} onSite={id=>{if(!showTrade&&!showCards)place(effective,id);}}/>}
    <nav className="seas-camera" aria-label="Map controls"><button aria-label="Zoom out" onClick={()=>active3D?camera3D.current?.zoomBy(-.2):onCamera(clampZoom(zoom/1.25),pan)}>−</button><button aria-label="Zoom in" onClick={()=>active3D?camera3D.current?.zoomBy(.2):onCamera(clampZoom(zoom*1.25),pan)}>+</button><button onClick={fit}>Fit</button><button aria-label="Switch board renderer" disabled={!!rolling} onClick={()=>{setGhost(null);drag.current=null;setRender3D(v=>!v);setWebglFailed(false);}}>{active3D?'2D':'3D'}</button><button onClick={()=>setJournal(v=>!v)}>Journal</button></nav>

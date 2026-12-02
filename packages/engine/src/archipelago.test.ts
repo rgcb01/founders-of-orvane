@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {generateArchipelago,generateBoard,hexDistance,maritimeRoadEdges,maritimeShipEdges,maritimeSettlementVertices,maritimeCoastEdges,playableScenario,generateScenarioBoard,adjacent,type MaritimeTile} from './index';
+import {generateArchipelago,generateBoard,hexDistance,maritimeRoadEdges,maritimeShipEdges,maritimeSettlementVertices,maritimeCoastEdges,playableScenario,generateScenarioBoard,generateMaritimeScenarioBoard,adjacent,type MaritimeTile} from './index';
 
 function connected(tiles:MaritimeTile[]){
  if(!tiles.length)return false;
@@ -56,9 +56,10 @@ describe('Uncharted Seas map generation',()=>{
    expect(maritimeCoastEdges(b).length).toBeGreaterThan(0);
   });
  }
- it('varies the land map by seed without unlocking the scenario',()=>{
+ it('varies the land map by seed and routes the playable scenario to the maritime generator',()=>{
   expect(new Set(Array.from({length:12},(_,i)=>JSON.stringify(generateArchipelago('variation-'+i).islands))).size).toBeGreaterThan(1);
-  expect(playableScenario('uncharted-seas-v1')).toBeUndefined();
+  expect(playableScenario('uncharted-seas-v1')?.boardKind).toBe('archipelago');
+  expect(generateMaritimeScenarioBoard('uncharted-seas-v1','test','standard')).toEqual(generateArchipelago('test','standard'));
   expect(()=>generateScenarioBoard('uncharted-seas-v1','test','standard')).toThrow();
  });
 });

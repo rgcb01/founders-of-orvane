@@ -138,3 +138,11 @@ The shared renderer updates vessel instance transforms for bounded wave motion, 
 Maritime rolls now use the existing Rapier dice scene for human and bot turns, unless turbo pace, reduced motion or SVG fallback is active. Players can click or drag the roll control to supply a throw impulse. Vessel positions add conservative collision boxes to the dice scene. The rules reducer chooses and commits the dice result once, before presentation, so saving or reloading cannot reroll it. Action controls and bot progression are gated until the animation completes or a bounded fallback clears the presentation. The physical motion is illustrative, not a random-number generator.
 
 Unit regressions cover vessel transitions and wave bounds. Real browser/GPU acceptance of maritime motion and dice, worker-based bots and official scenario activation remain outstanding. No release promotion; CI pending.
+
+## 2.0.9d — Playable maritime beta
+
+Uncharted Seas is registered as a playable archipelago scenario for 3–6 seats and appears as Play · Beta in the expansion catalog. The typed registry routes classic islands and archipelagos through separate generators; the classic persistence validator continues to reject maritime snapshots. Existing maritime saves retain their schema and scenario ID.
+
+Maritime setup and match decisions use the existing BotClient/worker protocol. The transfer masks rival resource compositions and development cards, preserving hand counts for live match policy. The main thread remains authoritative for action legality and autosave. Pause, hidden tab, menu, dice presentation and unmount prevent stale decisions from committing. The existing compatibility fallback is available when workers are unsupported.
+
+This activates the local beta, not a stable release or a new published version. No claim of full browser/GPU or physical-device acceptance, complete six-seat balance, online play or career integration. Release metadata remains unchanged until a separate release decision.
