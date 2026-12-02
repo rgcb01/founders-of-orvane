@@ -1,7 +1,6 @@
 import {useEffect,useLayoutEffect,useMemo,useState,useRef,type PointerEvent,type KeyboardEvent} from 'react';
-import {generateMaritimeScenarioBoard,initialPirateTile,pirateBlockedEdges,tilePosition,vertexPosition,createMaritimeSetup,applyMaritimeSetup,maritimeSetupSites,startMaritimeMatch,applyMaritimeMatch,maritimeLandBoard,maritimeRoadSites,maritimeFreeRouteSites,maritimePlayerScore,MARITIME_VICTORY_TARGET,legalIslandSettlements,legalIslandCities,legalShipBuilds,legalShipMoveTargets,movableShips,legalPirateTiles,pirateVictims,robberVictims,activePlayer,decisionPlayer,rollDice,chooseFirstPlayer,remainingShips,type ArchipelagoBoard,type PlayerCount,type Difficulty,type MaritimeMatchAction,type MaritimeSetupAction} from '@orvane/engine';
-import {readMaritimeLibrary,saveMaritimeMatch,removeMaritimeMatch,MARITIME_SCENARIO_ID,type MaritimeSavedMatch} from './maritimePersistence';
-import {readPreferences,DEFAULT_PREFS} from './persistence';
+import {generateMaritimeScenarioBoard,initialPirateTile,pirateBlockedEdges,tilePosition,vertexPosition,applyMaritimeSetup,maritimeSetupSites,startMaritimeMatch,applyMaritimeMatch,maritimeLandBoard,maritimeRoadSites,maritimeFreeRouteSites,maritimePlayerScore,MARITIME_VICTORY_TARGET,legalIslandSettlements,legalIslandCities,legalShipBuilds,legalShipMoveTargets,movableShips,legalPirateTiles,pirateVictims,robberVictims,activePlayer,decisionPlayer,rollDice,remainingShips,type ArchipelagoBoard,type MaritimeMatchAction,type MaritimeSetupAction} from '@orvane/engine';
+import {saveMaritimeMatch,MARITIME_SCENARIO_ID,type MaritimeSavedMatch} from './maritimePersistence';
 import {TradePanel} from './TradePanel';
 import {DevelopmentPanel} from './DevelopmentPanel';
 import {ResourceHand} from './GameUI';
@@ -57,11 +56,8 @@ function MaritimeBoard({board,match,sites,mode,onSite,source,preview,zoom,pan,on
   {vertexSites&&board.vertices.filter(v=>sites.has(v.id)).map(v=>{const p=coords.get(v.id)!;return <circle key={v.id} {...props(v.id)} className="seas-target" cx={p.x} cy={p.y} r={v.id===preview?10:7} fill={v.id===preview?"#fff":"#f9dd87"} stroke="#604d28" strokeWidth="1.5"/>;})}
  </svg>;
 }
-export function MaritimeTable({onBack}:{onBack:()=>void}){
- const [prefs,setPrefs]=useState(()=>{try{return {...readPreferences(localStorage)};}catch{return {...DEFAULT_PREFS};}});
- const [seed,setSeed]=useState(()=>crypto.randomUUID().slice(0,12));
- const [match,setMatch]=useState<MaritimeSavedMatch|null>(null);
- const [library,setLibrary]=useState(()=>{try{return readMaritimeLibrary(localStorage);}catch{return {schema:1 as const,matches:[]};}});
+export function MaritimeTable({initialMatch,onBack}:{initialMatch:MaritimeSavedMatch;onBack:()=>void}){
+ const [match,setMatch]=useState<MaritimeSavedMatch>(initialMatch);
  const [error,setError]=useState(''),[saveError,setSaveError]=useState('');
  const [mode,setMode]=useState<Mode>('settlement'),[source,setSource]=useState<string|null>(null),[threat,setThreat]=useState<string|null>(null),[victim,setVictim]=useState<number|null>(null);
  const [panel,setPanel]=useState<'trade'|'cards'|null>(null),[paused,setPaused]=useState(false),[ready,setReady]=useState<number|null>(null);
@@ -89,7 +85,7 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
  const sceneBoard=useMemo(()=>board?maritimeSceneBoard(board):null,[board]);
  const game=match?.game??null,setup=match?.setup;
  const decision=game?decisionPlayer(game):setup?activePlayer(setup):null;
- const humans=match?.preferences.humans??prefs.humans;
+ const humans=match.preferences.humans;
  const human=decision!==null&&decision<humans,waiting=needsHandoff(humans,decision,ready);
  const canAct=human&&!waiting&&!paused&&!menu&&!rolling;
  const players=game?.players??setup?.players??[];
@@ -113,8 +109,7 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
   update({...match,game:next,attempts,activity:[`Player ${action.playerId+1}: ${action.kind}`,...match.activity].slice(0,24)});
  };
  const safe=(fn:()=>void)=>{try{fn();}catch(e){setError(e instanceof Error?e.message:'Invalid action');}};
- useLayoutEffect(()=>{if(!match)return;try{setLibrary(saveMaritimeMatch(localStorage,match));setSaveError('');}catch(e){setSaveError(e instanceof Error?e.message:'Unable to save');}},[match]);
- useEffect(()=>{try{setLibrary(readMaritimeLibrary(localStorage));}catch(e){setSaveError(e instanceof Error?e.message:'Unable to read saves');}},[]);
+ useLayoutEffect(()=>{if(!match)return;try{saveMaritimeMatch(localStorage,match);setSaveError('');}catch(e){setSaveError(e instanceof Error?e.message:'Unable to save');}},[match]);
  useEffect(()=>{setReady(null);setSource(null);setThreat(null);setPanel(null);drag.current=null;setGhost(null);},[decision]);
  useEffect(()=>{fit();setMenu(false);setJournal(false);},[match?.id]);
  useEffect(()=>{const key=(e:globalThis.KeyboardEvent)=>{if(e.key==='Escape'&&match){setPanel(null);setJournal(false);setMenu(v=>!v);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[match?.id]);
@@ -140,9 +135,8 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
   },match.preferences.pace==='turbo'?30:match.preferences.pace==='normal'?250:650);
   return()=>{cancelled=true;window.clearTimeout(timer);if(started)client.cancel();};
  },[match,board,decision,human,paused,menu,error,rolling,hidden]);
- const start=()=>safe(()=>{const value=seed.trim();if(!value||value.length>80)throw Error('Enter a valid seed');const size=prefs.count<=4?'standard':'extended',b=generateMaritimeScenarioBoard(MARITIME_SCENARIO_ID,value,size),now=Date.now();setReady(null);setPaused(false);setPanel(null);setMatch({schema:1,scenario:MARITIME_SCENARIO_ID,mapRevision:1,id:crypto.randomUUID(),seed:value,size,preferences:{...prefs},createdAt:now,updatedAt:now,setup:createMaritimeSetup(b,prefs.count,chooseFirstPlayer(prefs.count)),game:null,activity:[],attempts:{turn:0,count:0}});});
- const leave=()=>{if(saveError&&!window.confirm('Saving failed. Leave anyway?'))return;setMatch(null);setRolling(null);setPanel(null);setMenu(false);setReady(null);setError('');};
- if(!match||!board||!land||!setup)return <main className="seas-lobby"><header><div><p className="eyebrow">ORVANE / UNCHARTED SEAS</p><h1>Uncharted Seas</h1></div><button onClick={onBack}>← Main menu</button></header><section className="panel"><h2>Chart your expedition</h2><div className="sizes"><label>Players <select value={prefs.count} onChange={e=>{const count=Number(e.target.value) as PlayerCount;setPrefs(p=>({...p,count,humans:Math.min(count,p.humans)}));}}>{[3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label><label>Humans <select value={prefs.humans} onChange={e=>setPrefs(p=>({...p,humans:Number(e.target.value)}))}>{Array.from({length:prefs.count},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label><label>AI <select value={prefs.difficulty} onChange={e=>setPrefs(p=>({...p,difficulty:e.target.value as Difficulty}))}>{['easy','normal','hard','expert'].map(d=><option key={d}>{d}</option>)}</select></label><label>Seed <input maxLength={80} value={seed} onChange={e=>setSeed(e.target.value)}/></label><button onClick={start}>Start maritime game</button></div><p className="muted">Beta · 3D / 2D table · 13 victory points · local play</p></section>{(error||saveError)&&<p role="alert">{error||saveError}</p>}<section className="panel"><h2>Saved maritime games</h2>{library.matches.length===0&&<p>No saved expeditions.</p>}{library.matches.map(m=><div key={m.id} className="sizes"><span>{m.seed} · {m.preferences.count} players · {m.game?.phase??'setup'}</span><button onClick={()=>{setReady(null);setPaused(false);setError('');setMatch(m);}}>Resume</button><button onClick={()=>safe(()=>{if(window.confirm('Delete this expedition?'))setLibrary(removeMaritimeMatch(localStorage,m.id));})}>Delete</button></div>)}</section></main>;
+ const leave=()=>{if(saveError&&!window.confirm('Saving failed. Leave anyway?'))return;onBack();};
+ if(!board||!land||!setup)return null;
  const legal:Record<Mode,string[]>={settlement:[],city:[],road:[],ship:[],move:[],threat:[]};
  if(canAct&&!game){legal.settlement=maritimeSetupSites(board,setup,'settlement');legal.road=maritimeSetupSites(board,setup,'road');legal.ship=maritimeSetupSites(board,setup,'ship');}
  if(canAct&&game&&!game.offer){
