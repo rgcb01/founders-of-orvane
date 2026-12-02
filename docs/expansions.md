@@ -60,3 +60,11 @@ The longest trade route counts each owned road or ship edge at most once. Change
 During an action window, a player can relocate at most one existing ship from an open end of an anchored shipping chain. A newly built ship cannot move during its construction turn. A closed chain or disconnected chain is not movable. The destination must be a different vacant coast/sea edge connected to the remaining owned shipping network or a building. Moving costs no resources and does not consume a reserve piece. The turn marker is part of maritime state; setup ships may omit builtTurn.
 
 The route award is computed but not yet wired into maritime victory. Relocation rules are provisional; pirate restrictions, initial maritime setup, discovery, integrated scenario reducer and persistence remain later milestones. The classic game is unchanged.
+
+## 2.0.5 — Overseas settlement and island rewards
+
+Paid maritime settlements require an empty land/coast vertex, the existing one-edge distance restriction, and an adjacent owned road or ship. Settlements and city upgrades use classic resource costs, with five settlement pieces and four city pieces per player. Sea-only vertices cannot host buildings. A city replaces an owned settlement, returning its settlement piece to the reserve.
+
+The first paid settlement by each player on each outer island records that island ID in a per-player discovery ledger, granting two bonus victory points. The home island, repeat settlements and city upgrades grant no discovery reward. This is a provisional scenario scoring rule; exploration fog and unknown terrain are not implemented. The helper computes discovery points but does not yet integrate them into the complete maritime victory reducer. Initial placement must eventually be restricted to the home island, and the maritime save validator must validate route connectivity and the discovery ledger.
+
+The current module assumes valid existing maritime route state. Tests exercise legal destination selection and immutable resource payment with controlled ship fixtures, not complete sailing matches.

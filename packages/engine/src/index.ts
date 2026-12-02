@@ -120,3 +120,5 @@ export * from './archipelago';
 export * from './ships';
 
 export * from './maritimeRoutes';
+
+export * from './islandSettlements';
