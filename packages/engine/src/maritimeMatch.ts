@@ -42,7 +42,7 @@ export function maritimeSetupSites(board:ArchipelagoBoard,state:MaritimeSetupSta
 }
 export function applyMaritimeSetup(board:ArchipelagoBoard,state:MaritimeSetupState,action:MaritimeSetupAction):MaritimeSetupState{
  if(activePlayer(state)!==action.playerId||!maritimeSetupSites(board,state,action.kind).includes(action.id))throw new Error('Illegal maritime setup');
- if(action.kind!=='ship')return {...state,...applySetup(landBoard(board,true),state,action)};
+ if(action.kind!=='ship')return {...state,...applySetup(landBoard(board,true),state,{kind:action.kind,id:action.id,playerId:action.playerId})};
  const step=state.step+1;
  return {...state,step,phase:step===state.order.length?'complete':'settlement',pendingVertex:null,ships:[...state.ships,{edgeId:action.id,playerId:action.playerId}]};
 }
