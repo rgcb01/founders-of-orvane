@@ -38,7 +38,7 @@ function discoveryTargets(board:ArchipelagoBoard,s:MaritimeBotState):Set<string>
 }
 /** Multi-source BFS over vacant ship edges, from eligible undiscovered coastal sites.
  * Existing ships/buildings act as anchors; other pieces and the pirate block new edges. */
-function distanceToDiscovery(board:ArchipelagoBoard,s:MaritimeBotState):number{
+export function distanceToDiscovery(board:ArchipelagoBoard,s:MaritimeBotState):number{
  const targets=discoveryTargets(board,s);
  const occupied=new Set([...s.roads,...s.ships].map(p=>p.edgeId));
  const blocked=new Set(s.settlements.filter(p=>p.playerId!==s.active).map(p=>p.vertexId));
