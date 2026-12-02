@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type RefObject} from 'react';
 import * as THREE from 'three';
 import {loadDicePhysics,createPhysicalDice,type DiceObstacle,type DiceImpulse} from './PhysicalDice';
 import {tilePosition,vertexPosition,type Board,type MaritimeTile} from '@orvane/engine';
+import {vesselPose,vesselTransitions,type VesselLocation,type VesselTransition} from './vesselMotion';
 import {vesselParts} from './VesselArt3D';
 import {TERRAIN_COLORS} from './TerrainArt';
 import {adaptResolution,resolutionCap,resolutionStart,nextFrameDeadline,TARGET_FPS,canRecoverCadence,adaptShadows,type ResolutionState} from './adaptiveResolution';
@@ -48,7 +49,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
  useEffect(()=>{return()=>{rendererRef.current?.dispose();rendererRef.current?.domElement.remove();rendererRef.current=null;sceneResources.current?.sun.shadow.dispose();sceneResources.current?.scene.clear();sceneResources.current=null;robberCache.current=null;harborCache.current?.batches.forEach(b=>b.dispose());harborCache.current?.boatBatches.forEach(b=>b.mesh.dispose());harborCache.current=null;vesselCache.current?.meshes.forEach(m=>m.dispose());vesselCache.current=null;roadBatchCache.current?.meshes.forEach(m=>m.dispose());roadBatchCache.current=null;buildingBatchCache.current?.meshes.forEach(m=>m.dispose());buildingBatchCache.current=null;pieceCache.current=null;previousPieces.current=null;previousRobber.current=null;tokenObjects.current?.objects.forEach(mesh=>mesh.dispose());tokenObjects.current=null;const tokens=tokenResources.current;if(tokens){tokens.geometry.dispose();tokens.materials.forEach(m=>{m.map?.dispose();m.dispose();});tokenResources.current=null;}disposePicks();legalMarkerCache.current?.meshes.forEach(m=>m.dispose());legalMarkerCache.current=null;waterCache.current?.mesh.geometry.dispose();waterCache.current?.mesh.material.map?.dispose();waterCache.current?.mesh.material.dispose();waterCache.current=null;const terrain=staticTerrain.current;if(terrain){terrain.geometry.dispose();terrain.materials.forEach(m=>m.dispose());terrain.batches.forEach(b=>b.mesh.dispose());terrain.staticBatches.forEach(b=>b.dispose());staticTerrain.current=null;}for(const g of sharedGeometry.current.values())g.dispose();sharedGeometry.current.clear();for(const m of sharedMaterials.current.values())m.dispose();sharedMaterials.current.clear();};},[]);
  const robberCache=useRef<THREE.Mesh[]|null>(null);
  const previousRobber=useRef<{board:SceneBoard;tile?:string}|null>(null);
- const vesselCache=useRef<{board:SceneBoard;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
+ const vesselCache=useRef<{board:SceneBoard;key:string;meshes:THREE.InstancedMesh[];locations:VesselLocation[];transitions:Map<string,VesselTransition>;started:number;batches:{mesh:THREE.InstancedMesh;parts:{id:string;local:THREE.Matrix4}[]}[]}|null>(null);
  const roadBatchCache=useRef<{board:SceneBoard;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
  const buildingBatchCache=useRef<{board:SceneBoard;key:string;meshes:THREE.InstancedMesh[]}|null>(null);
  const pieceCache=useRef<{board:SceneBoard;entries:Map<string,{objects:THREE.Object3D[];pick:THREE.Object3D}>}|null>(null);
@@ -377,38 +378,57 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
    legalMarkerCache.current={board,key:markerKey,meshes};
   }
   include(...legalMarkerCache.current.meshes);
-  // Cache immutable vessel batches; each geometry shares one draw call,
-  // with owner colours stored per instance rather than in separate materials.
+  // Retain shared geometry and instance batches; motion only updates matrices.
   const vesselKey=JSON.stringify([display.ships??[],pirateTile]);
   if(vesselCache.current?.board!==board||vesselCache.current.key!==vesselKey){
-   vesselCache.current?.meshes.forEach(m=>m.dispose());
-   const groups=new Map<string,{geometry:THREE.BufferGeometry;matrix:THREE.Matrix4;color:string}[]>();
-   const vessel=(x:number,z:number,angle:number,color:string,pirate:boolean)=>{
-    const parent=new THREE.Object3D();parent.position.set(x,0,z);parent.rotation.y=-angle;parent.updateMatrix();
+   const prior=vesselCache.current;
+   prior?.meshes.forEach(m=>m.dispose());
+   const locations:VesselLocation[]=[];
+   const groups=new Map<string,{geometry:THREE.BufferGeometry;id:string;local:THREE.Matrix4;color:string}[]>();
+   const vessel=(id:string,x:number,z:number,angle:number,color:string,pirate:boolean)=>{
+    locations.push({id,owner:pirate?'pirate':color,x,z,angle});
     for(const part of vesselParts(pirate?'pirate':'merchant',color)){
      const key=part.geometry.type+JSON.stringify((part.geometry as THREE.BoxGeometry).parameters);
      let geometry=geometryCache.get(key);if(geometry)part.geometry.dispose();else{geometry=part.geometry;geometryCache.set(key,geometry);}
      const local=new THREE.Object3D();local.position.set(...part.position);local.scale.set(...part.scale);local.rotation.set(...part.rotation);local.updateMatrix();
-     const list=groups.get(key)??[];list.push({geometry,matrix:new THREE.Matrix4().multiplyMatrices(parent.matrix,local.matrix),color:part.color});groups.set(key,list);
+     const list=groups.get(key)??[];list.push({geometry,id,local:local.matrix.clone(),color:part.color});groups.set(key,list);
     }
    };
-   for(const ship of display.ships??[]){const e=board.edges.find(e=>e.id===ship.edgeId),a=e&&vertices.get(e.a),b=e&&vertices.get(e.b);if(a&&b)vessel((a.x+b.x)/2,(a.y+b.y)/2,Math.atan2(b.y-a.y,b.x-a.x),ship.color,false);}
+   for(const ship of display.ships??[]){const e=board.edges.find(e=>e.id===ship.edgeId),a=e&&vertices.get(e.a),b=e&&vertices.get(e.b);if(a&&b)vessel('ship:'+ship.edgeId,(a.x+b.x)/2,(a.y+b.y)/2,-Math.atan2(b.y-a.y,b.x-a.x),ship.color,false);}
    const pirate=positions.find(({tile})=>tile.id===pirateTile&&tile.terrain==='sea');
-   if(pirate)vessel(pirate.p.x,pirate.p.y,0,'#312c2b',true);
-   const meshes:THREE.InstancedMesh[]=[];
+   if(pirate)vessel('pirate',pirate.p.x,pirate.p.y,0,'#312c2b',true);
+   const transitions=prior?.board===board&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?vesselTransitions(prior.locations,locations):new Map<string,VesselTransition>();
+   const meshes:THREE.InstancedMesh[]=[],batches:{mesh:THREE.InstancedMesh;parts:{id:string;local:THREE.Matrix4}[]}[]=[];
    if(groups.size){
     let material=sharedMaterials.current.get('vessel-instance-neutral');
     if(!material){material=new THREE.MeshStandardMaterial({color:'#ffffff',flatShading:true,roughness:1});sharedMaterials.current.set('vessel-instance-neutral',material);}
     for(const items of groups.values()){
-     const batch=new THREE.InstancedMesh(items[0].geometry,material,items.length);
-     items.forEach((item,i)=>{batch.setMatrixAt(i,item.matrix);batch.setColorAt(i,new THREE.Color(item.color));});
-     batch.instanceMatrix.needsUpdate=true;if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
-     batch.computeBoundingBox();batch.computeBoundingSphere();meshes.push(batch);
+     const batch=new THREE.InstancedMesh(items[0].geometry,material,items.length);batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+     items.forEach((item,i)=>batch.setColorAt(i,new THREE.Color(item.color)));
+     if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
+     batch.frustumCulled=false;meshes.push(batch);batches.push({mesh:batch,parts:items.map(({id,local})=>({id,local}))});
     }
    }
-   vesselCache.current={board,key:vesselKey,meshes};
+   vesselCache.current={board,key:vesselKey,meshes,batches,locations,transitions,started:performance.now()};
   }
-  include(...vesselCache.current.meshes);
+  const vessels=vesselCache.current;
+  const vesselMatrix=new THREE.Matrix4(),vesselObject=new THREE.Object3D();
+  const moveVessels=(now:number,waves:boolean,finish=false)=>{
+   const matrices=new Map<string,THREE.Matrix4>();
+   for(const loc of vessels.locations){
+    const transition=vessels.transitions.get(loc.id),progress=finish||!transition?1:(now-vessels.started)/transition.duration;
+    const pose=vesselPose(loc,now/1000,transition,progress,waves);
+    vesselObject.position.set(pose.x,pose.y,pose.z);vesselObject.rotation.set(pose.pitch,pose.angle,pose.roll,'YXZ');vesselObject.updateMatrix();
+    matrices.set(loc.id,vesselObject.matrix.clone());
+    if(progress>=1)vessels.transitions.delete(loc.id);
+   }
+   for(const {mesh,parts} of vessels.batches){
+    parts.forEach((part,i)=>mesh.setMatrixAt(i,vesselMatrix.multiplyMatrices(matrices.get(part.id)!,part.local)));
+    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();
+   }
+  };
+  moveVessels(performance.now(),false,document.hidden||ambientPausedRef.current);
+  include(...vessels.meshes);
   // One texture/material per dice number, rather than per tile or scene update.
   const tokens=tokenResources.current??(tokenResources.current={geometry:new THREE.CircleGeometry(.26,32),materials:new Map()});
   if(tokenObjects.current?.board===board){include(...tokenObjects.current.objects);}else{
@@ -707,6 +727,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
     parts.forEach(({boat,local},i)=>mesh.setMatrixAt(i,boatMatrix.multiplyMatrices(boat.matrix,local)));
     mesh.instanceMatrix.needsUpdate=true;
    }
+   moveVessels(begin,true);
    animateWater(t);
    // Ambient motion needs only occasional shadow refreshes; camera motion needs none.
    const shadowInterval=(tier==='high'?250:500)*sampling.stride;
@@ -759,9 +780,10 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
    const u=Math.min(1,elapsed/520),smooth=u*u*(3-2*u);
    if(movingRobber&&origin&&robber){robberMeshes.forEach((mesh,i)=>{const dest=robberTargets[i];mesh.position.set(dest.x+(origin.p.x-robber.p.x)*(1-smooth),dest.y+Math.sin(Math.PI*u)*.48,dest.z+(origin.p.y-robber.p.y)*(1-smooth));});}
    const pulse=Math.min(1,elapsed/650);for(const ring of productionRings)ring.scale.setScalar(.85+.15*Math.sin(Math.PI*pulse));productionMaterial.opacity=.85*(1-pulse);
-   const pending=animated.some(({kind})=>elapsed<placementDuration(kind))||(movingRobber&&u<1)||(productionRings.length>0&&pulse<1);
+   moveVessels(now,sampling.running,document.hidden||motion.matches||ambientPausedRef.current);
+   const pending=vessels.transitions.size>0||animated.some(({kind})=>elapsed<placementDuration(kind))||(movingRobber&&u<1)||(productionRings.length>0&&pulse<1);
    // Keep the previous shadow map during the short construction animation; refresh at its end.
-   if(!pending){renderCounts.current.completedAnimations++;if((animated.length>0||movingRobber)&&renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;}
+   if(!pending){renderCounts.current.completedAnimations++;if((animated.length>0||movingRobber||vessels.locations.length>0)&&renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;}
    if(document.hidden)return;
    renderCounts.current.animationFrames++;if(renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate)renderCounts.current.animationShadowUpdates++;
    // Camera projection, DOM labels, and legal-site data do not change during piece scaling.
@@ -770,7 +792,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
   };
   // One initial layout draw, then lightweight animation-only renders.
   for(const {group,kind} of animated){const pose=placementPose(0,kind);group.position.y=.12+pose.lift;group.scale.set(1,1,1);}
-  draw();if(animated.length||movingRobber||productionRings.length)frame=requestAnimationFrame(tick);
+  draw();if(vessels.transitions.size||animated.length||movingRobber||productionRings.length)frame=requestAnimationFrame(tick);
   let diceFrame=0,diceCompleteTimer=0,diceCancelled=false,diceSimulation:ReturnType<typeof createPhysicalDice>|undefined;
   if(diceRoll&&diceRoll.duration>0&&!motion.matches){
    const diceStarted=performance.now();
@@ -778,6 +800,7 @@ export function BoardScene3D({board,onUnavailable,pieces,onSelect,legalVertices,
     if(diceCancelled)return;
     const obstacles:DiceObstacle[]=landPositions.map(({p})=>({x:p.x,y:.06,z:p.y,hx:.78,hy:.06,hz:.78}));
     for(const building of display.buildings){const p=vertices.get(building.vertexId);if(p){const h=building.kind==='city'?.8:.55;obstacles.push({x:p.x,y:.12+h/2,z:p.y,hx:.24,hy:h/2,hz:.23});}}
+    for(const loc of vessels.locations)obstacles.push({x:loc.x,y:.28,z:loc.z,hx:.42,hy:.28,hz:.42});
     diceSimulation=createPhysicalDice(R,scene,center,{x:size.x/2+1,z:size.z/2+1},diceRoll.values,obstacles,Math.max(200,diceRoll.duration-(performance.now()-diceStarted)),diceRoll.impulse,diceRoll.onImpact);
     if(benchmarking)canvas.dataset.physicalDice='running';
     let previous=performance.now();
