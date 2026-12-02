@@ -83,6 +83,11 @@ export function MaritimeTable({onBack}:{onBack:()=>void}){
  const canAct=human&&!waiting&&!paused&&!menu;
  const players=game?.players??setup?.players??[];
  const current=players.find(p=>p.id===decision);
+ useEffect(()=>{
+  const controls=camera3D.current;if(!active3D||!controls)return;
+  controls.previewPiece(canAct&&current&&ghost?.target?{kind:ghost.kind,id:ghost.target,color:current.color}:null);
+  return()=>controls.previewPiece(null);
+ },[active3D,canAct,current?.color,ghost?.kind,ghost?.target,match]);
  const update=(next:MaritimeSavedMatch)=>{setMatch({...next,updatedAt:Date.now()});setError('');setThreat(null);setVictim(null);setSource(null);};
  const applySetupAction=(action:MaritimeSetupAction)=>{
   if(!match||!board)throw Error('No match');
