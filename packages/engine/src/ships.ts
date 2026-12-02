@@ -1,4 +1,5 @@
 import type {ArchipelagoBoard} from './archipelago';
+import {pirateBlockedEdges} from './pirate';
 import type {Player,Resources,Road} from './setup';
 import {RESOURCES,type Building,type GameState} from './economy';
 
@@ -15,6 +16,7 @@ export interface MaritimeConstructionState {
  settlements:Building[];
  ships:Ship[];
  turn?:number;
+ pirateTile?:string;
 }
 export interface BuildShipAction {kind:'buildShip';playerId:number;edgeId:string}
 export function remainingShips(state:Pick<MaritimeConstructionState,'ships'>,playerId:number):number{
@@ -33,12 +35,13 @@ export function legalShipBuilds(board:ArchipelagoBoard,state:MaritimeConstructio
 
 /** Geometry only; used by paid construction and free relocation. */
 export function shipConnectionSites(board:ArchipelagoBoard,state:MaritimeConstructionState,playerId:number):string[]{
+ const pirateEdges=pirateBlockedEdges(board,state.pirateTile);
  const occupied=new Set([...state.roads,...state.ships].map(p=>p.edgeId));
  const ownBuildings=new Set(state.settlements.filter(s=>s.playerId===playerId).map(s=>s.vertexId));
  const blocked=new Set(state.settlements.filter(s=>s.playerId!==playerId).map(s=>s.vertexId));
  const ownedShipEdges=new Set(state.ships.filter(s=>s.playerId===playerId).map(s=>s.edgeId));
  const network=new Set(board.edges.filter(e=>e.kind!=='land'&&ownedShipEdges.has(e.id)).flatMap(e=>[e.a,e.b]));
- return board.edges.filter(e=>e.kind!=='land'&&!occupied.has(e.id)&&[e.a,e.b].some(v=>!blocked.has(v)&&(ownBuildings.has(v)||network.has(v)))).map(e=>e.id);
+ return board.edges.filter(e=>e.kind!=='land'&&!pirateEdges.has(e.id)&&!occupied.has(e.id)&&[e.a,e.b].some(v=>!blocked.has(v)&&(ownBuildings.has(v)||network.has(v)))).map(e=>e.id);
 }
 export function applyShipBuild<T extends MaritimeConstructionState>(board:ArchipelagoBoard,state:T,action:BuildShipAction):T{
  if(action.kind!=='buildShip'||action.playerId!==state.active||!legalShipBuilds(board,state).includes(action.edgeId))throw new Error('Illegal ship construction');

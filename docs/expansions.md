@@ -68,3 +68,11 @@ Paid maritime settlements require an empty land/coast vertex, the existing one-e
 The first paid settlement by each player on each outer island records that island ID in a per-player discovery ledger, granting two bonus victory points. The home island, repeat settlements and city upgrades grant no discovery reward. This is a provisional scenario scoring rule; exploration fog and unknown terrain are not implemented. The helper computes discovery points but does not yet integrate them into the complete maritime victory reducer. Initial placement must eventually be restricted to the home island, and the maritime save validator must validate route connectivity and the discovery ledger.
 
 The current module assumes valid existing maritime route state. Tests exercise legal destination selection and immutable resource payment with controlled ship fixtures, not complete sailing matches.
+
+## 2.0.6 — Pirate threat
+
+The pirate starts on a deterministic sea tile, preferring a tile without a coast edge. During the mandatory threat window (currently represented by the existing robber phase), the active player may move it to another sea tile. If an opponent has a ship bordering that tile and at least one resource card, the player must choose one such opponent and steal a uniformly random resource card, with injected randomness for reproducibility. Otherwise no theft occurs. Resource totals and bank contents are preserved.
+
+All edges bordering the pirate tile are unavailable for new ships and for ship relocation, at both source and destination. Existing ships are not removed and continue to count for the longest trade route; roads, buildings and production are unaffected. Moving the pirate immediately releases the old tile's restrictions. These rules are provisional.
+
+The pirate module is not yet dispatched by a complete maritime match reducer. The later scenario integration must offer the land robber or pirate after rolling seven (following any discards) or playing a knight, preserve the resume phase, and validate serialized pirate state. New terrain/resources beyond sea are deferred until a scenario needs them. No classic rules, UI, or published version changes here.

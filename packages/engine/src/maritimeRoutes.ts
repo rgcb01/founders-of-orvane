@@ -1,6 +1,7 @@
 import type {ArchipelagoBoard,MaritimeEdge} from './archipelago';
 import {shipConnectionSites,type MaritimeConstructionState} from './ships';
 import {awardHolder} from './victory';
+import {pirateBlockedEdges} from './pirate';
 
 type RouteKind='road'|'ship';
 interface RouteEdge {edge:MaritimeEdge;kind:RouteKind}
@@ -72,7 +73,7 @@ function isOpenShip(board:ArchipelagoBoard,state:MaritimeRouteState,id:string):b
  return [[edge.a,edge.b],[edge.b,edge.a]].some(([tip,base])=>!occupied.has(tip)&&!(graph.get(tip)?.length)&&anchored(base));
 }
 export function legalShipMoveTargets(board:ArchipelagoBoard,state:MaritimeRouteState,fromEdgeId:string):string[]{
- if(!moveWindow(state)||!isOpenShip(board,state,fromEdgeId))return [];
+ if(!moveWindow(state)||pirateBlockedEdges(board,state.pirateTile).has(fromEdgeId)||!isOpenShip(board,state,fromEdgeId))return [];
  const without={...state,ships:state.ships.filter(s=>s.edgeId!==fromEdgeId)};
  return shipConnectionSites(board,without,state.active).filter(id=>id!==fromEdgeId);
 }
