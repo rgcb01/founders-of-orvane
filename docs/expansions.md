@@ -130,3 +130,11 @@ Maritime play supplies legal tile/vertex/edge markers, pirate-blockade marks, an
 Merchant vessels use low-poly tapered wooden hulls, raised decks, owner-coloured trim and pennants, curved canvas sails and rigging. The pirate uses dark sails, a second mast, crimson accents and a contrasting sail emblem. Both share a board-scale procedural model factory; mesh geometries are cached and placed in instanced batches with per-instance colours. Existing 3D construction previews now support ships and the maritime drag path requests the matching translucent miniature for legal targets.
 
 The new models are procedural rather than imported assets. Unit regressions check owner palette changes, footprint and pirate distinction. Actual visual approval, browser checks, ship motion/relocation animation and physical dice remain outstanding; the expansion is still experimental. CI pending.
+
+## 2.0.9c — Maritime motion and physical dice
+
+The shared renderer updates vessel instance transforms for bounded wave motion, a drop-in animation for new ships, and eased travel for unambiguous same-owner relocation and pirate movement. It retains shared geometry and batches. Reduced-motion, paused and hidden states avoid prolonged transitions; low graphics quality can still render short placement transitions. Sailing interpolates directly between logical endpoints rather than simulating navigation or collision avoidance.
+
+Maritime rolls now use the existing Rapier dice scene for human and bot turns, unless turbo pace, reduced motion or SVG fallback is active. Players can click or drag the roll control to supply a throw impulse. Vessel positions add conservative collision boxes to the dice scene. The rules reducer chooses and commits the dice result once, before presentation, so saving or reloading cannot reroll it. Action controls and bot progression are gated until the animation completes or a bounded fallback clears the presentation. The physical motion is illustrative, not a random-number generator.
+
+Unit regressions cover vessel transitions and wave bounds. Real browser/GPU acceptance of maritime motion and dice, worker-based bots and official scenario activation remain outstanding. No release promotion; CI pending.
