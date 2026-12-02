@@ -86,3 +86,11 @@ The policy prioritizes legal settlements, especially a newly discovered outer is
 In the threat phase, the policy scores pirate destinations by rival ship count and public building/discovery score, penalizes blocking its own ships, and chooses an eligible opponent using only public hand sizes. Randomness is injected for reproducible decisions.
 
 The policy returns null when no supported action is useful. It must be composed with land construction, trade, cards, setup, turn progression, discards, and the land-robber alternative in the future integrated maritime reducer. Tests exercise isolated controlled routes and legal reducers, not complete autonomous maritime games. No classic bot or live UI changes.
+
+## 2.0.8a — Integrated maritime match engine
+
+A scenario-specific setup and match reducer now joins the maritime modules without changing the classic game interface. Setup uses the home island, snake order, a free settlement followed by a free road or ship, and second-settlement resource grants. Land-only projections reuse classic production, development cards, robber, trade and paired 5–6-player turns. Home-island harbors are generated deterministically; outer-island harbors are not yet assigned.
+
+Ships and roads share coast occupancy. The route development card permits up to two free legal roads or ships. After a seven and required discards, or after a knight, the player may resolve the threat window with a land robber move or a pirate move. Maritime scoring combines buildings, longest mixed route, largest army, discovery rewards and hidden victory cards. The target is provisionally 13 points; this is not a balance result.
+
+The engine supports scenario actions in memory. The expansion catalog remains locked: the next slice must integrate the complete bot/turn policy, versioned maritime save validation and UI dispatch/rendering before enabling public play. Tests exercise setup for 3–6 seats, turn transitions, discard/pirate resolution, route cards and score thresholds, not full human or autonomous matches. CI pending.
