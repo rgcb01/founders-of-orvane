@@ -118,3 +118,5 @@ export * from './scenarios';
 export * from './archipelago';
 
 export * from './ships';
+
+export * from './maritimeRoutes';
