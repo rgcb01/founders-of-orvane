@@ -76,3 +76,13 @@ The pirate starts on a deterministic sea tile, preferring a tile without a coast
 All edges bordering the pirate tile are unavailable for new ships and for ship relocation, at both source and destination. Existing ships are not removed and continue to count for the longest trade route; roads, buildings and production are unaffected. Moving the pirate immediately releases the old tile's restrictions. These rules are provisional.
 
 The pirate module is not yet dispatched by a complete maritime match reducer. The later scenario integration must offer the land robber or pirate after rolling seven (following any discards) or playing a knight, preserve the resume phase, and validate serialized pirate state. New terrain/resources beyond sea are deferred until a scenario needs them. No classic rules, UI, or published version changes here.
+
+## 2.0.7 — Maritime bot policy
+
+The maritime policy receives a public projection of the match: own resources, rival hand sizes (not their composition), board pieces, visible discovery achievements and threat position. It does not inspect hidden development cards.
+
+The policy prioritizes legal settlements, especially a newly discovered outer island, and productive city upgrades. If no building is affordable, a multi-source breadth-first search finds the shortest remaining shipping connection to a legal empty vertex on an undiscovered island. Occupied edges, rival buildings and pirate restrictions constrain new construction. A new ship or relocation is selected only when it reduces that distance. Normal/hard/expert prefer a useful free relocation before buying ships; easy selects randomly among improving ship placements. These are provisional heuristics, not independently calibrated difficulty tiers.
+
+In the threat phase, the policy scores pirate destinations by rival ship count and public building/discovery score, penalizes blocking its own ships, and chooses an eligible opponent using only public hand sizes. Randomness is injected for reproducible decisions.
+
+The policy returns null when no supported action is useful. It must be composed with land construction, trade, cards, setup, turn progression, discards, and the land-robber alternative in the future integrated maritime reducer. Tests exercise isolated controlled routes and legal reducers, not complete autonomous maritime games. No classic bot or live UI changes.
