@@ -51,7 +51,8 @@ function bankPlan(board:ArchipelagoBoard,s:MaritimeMatchState):GameAction|null{
  const goals:{cost:Readonly<Resources>;weight:number}[]=[];
  if(legalIslandSettlements(board,rich).length)goals.push({cost:COSTS.settlement,weight:18});
  if(legalIslandCities(board,rich).length)goals.push({cost:COSTS.city,weight:15});
- if(legalShipBuilds(board,rich).length&&Number.isFinite(distanceToDiscovery(board,maritimeBotView(s).state))&&distanceToDiscovery(board,maritimeBotView(s).state)>0)goals.push({cost:SHIP_COST,weight:10});
+ const distance=distanceToDiscovery(board,maritimeBotView(s).state);
+ if(legalShipBuilds(board,rich).length&&Number.isFinite(distance)&&distance>0)goals.push({cost:SHIP_COST,weight:10});
  if(maritimeRoadSites(board,rich).length)goals.push({cost:COSTS.road,weight:6});
  if(s.development.deck.length)goals.push({cost:CARD_COST,weight:5});
  const value=(h:Resources)=>goals.reduce((n,g)=>n+g.weight/(1+RESOURCES.reduce((m,k)=>m+Math.max(0,g.cost[k]-h[k]),0))**2,0);
