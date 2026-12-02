@@ -146,3 +146,7 @@ Uncharted Seas is registered as a playable archipelago scenario for 3–6 seats 
 Maritime setup and match decisions use the existing BotClient/worker protocol. The transfer masks rival resource compositions and development cards, preserving hand counts for live match policy. The main thread remains authoritative for action legality and autosave. Pause, hidden tab, menu, dice presentation and unmount prevent stale decisions from committing. The existing compatibility fallback is available when workers are unsupported.
 
 This activates the local beta, not a stable release or a new published version. No claim of full browser/GPU or physical-device acceptance, complete six-seat balance, online play or career integration. Release metadata remains unchanged until a separate release decision.
+
+## Unified new-game flow
+
+New game now selects Classic Island or Uncharted Seas within the same scenario and seat settings. Human count, difficulty, pace and seed share the classic controls; the right-hand preview reflects the selected scenario. Start launches the maritime table directly without a second lobby. The expansion catalog is informational and its shortcut opens the same configuration screen. Both modes appear in Saved games, and Continue journey chooses the newest unfinished match across libraries. Save formats remain separate and unchanged. Guided setup and classic career statistics remain classic-only; the maritime scenario retains its beta designation.
