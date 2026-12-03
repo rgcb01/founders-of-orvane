@@ -11,6 +11,9 @@ export type Commodity=typeof COMMODITIES[number];
 export type Commodities=Record<Commodity,number>;
 export const CITY_TRACKS=['science','trade','politics'] as const;
 export type CityTrack=typeof CITY_TRACKS[number];
+export const CITY_MAX_LEVEL=5;
+export const CITY_PERK_LEVEL=3;
+export const METROPOLIS_LEVEL=4;
 export type CityLevels=Record<CityTrack,number>;
 export const TRACK_COMMODITY:Readonly<Record<CityTrack,Commodity>>=Object.freeze({science:'paper',trade:'cloth',politics:'coin'});
 export type KnightRank=1|2|3;
@@ -40,6 +43,7 @@ export interface CrownsMatchState{
  commodityShortages:Commodity[];
  knights:BoardKnight[];
  pendingKnightRetreat:KnightRetreat|null;
+ pendingScience:number[];
  walls:string[];
  metropolises:Metropolis[];
  barbarian:{distance:number;attacks:number};
@@ -75,7 +79,7 @@ export function startCrownsMatch(board:Board,state:CrownsSetupState):CrownsMatch
   scenario:CROWNS_SCENARIO_ID,revision:CROWNS_RULES_REVISION,
   base:{...base,settlements:base.settlements.map(b=>({...b,kind:cityIds.has(b.vertexId)?'city':'settlement'})),development:{...base.development,deck:[]}},
   seats:Object.fromEntries(s.players.map(p=>[p.id,{commodities:emptyCommodities(),improvements:{science:0,trade:0,politics:0},defenderPoints:0}])),
-  commodityBank:{paper:capacity,cloth:capacity,coin:capacity},lastCommodityProduction:Object.fromEntries(s.players.map(p=>[p.id,emptyCommodities()])),commodityShortages:[],knights:[],pendingKnightRetreat:null,walls:[],metropolises:[],
+  commodityBank:{paper:capacity,cloth:capacity,coin:capacity},lastCommodityProduction:Object.fromEntries(s.players.map(p=>[p.id,emptyCommodities()])),commodityShortages:[],knights:[],pendingKnightRetreat:null,pendingScience:[],walls:[],metropolises:[],
   barbarian:{distance:BARBARIAN_DISTANCE,attacks:0}
  };
  return evaluateCrownsVictory(board,match);
@@ -94,7 +98,7 @@ export function crownsLongestRoad(board:Board,state:CrownsMatchState,id:number):
 }
 export function evaluateCrownsVictory(board:Board,state:CrownsMatchState):CrownsMatchState{
  const s=state.base;
- if(s.phase==='finished'||state.pendingKnightRetreat)return state;
+ if(s.phase==='finished'||state.pendingKnightRetreat||state.pendingScience.length)return state;
  const roadLengths=Object.fromEntries(s.players.map(p=>[p.id,crownsLongestRoad(board,state,p.id)]));
  const base={...s,awards:{roadLengths,longestRoad:awardHolder(roadLengths,5,s.awards.longestRoad),largestArmy:null}};
  const next={...state,base};
