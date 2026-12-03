@@ -25,7 +25,8 @@ export function crownsHandSize(state:CrownsMatchState,id:number):number{
 export function crownsHandLimit(state:CrownsMatchState,id:number):number{
  return BASE_HAND_LIMIT+WALL_HAND_BONUS*state.base.settlements.filter(b=>b.playerId===id&&b.kind==='city'&&state.walls.includes(b.vertexId)).length;
 }
-function exchangeWithBank(state:CrownsMatchState,id:number,change:Partial<CrownsBundle>):CrownsMatchState{
+/** Internal atomic card movement; scenario action handlers validate legality first. */
+export function exchangeCrownsBank(state:CrownsMatchState,id:number,change:Partial<CrownsBundle>):CrownsMatchState{
  const bank={...state.base.bank},commodityBank={...state.commodityBank},resources={...crownsHand(state,id)};
  for(const card of CROWNS_CARDS){
   const delta=change[card]??0;
@@ -60,7 +61,7 @@ export function produceCrowns(board:Board,state:CrownsMatchState,total:number):C
   }
   for(const id of claimants){const grant=Math.min(available,demand[id][k]);grants[id][k]=grant;available-=grant;}
  }
- for(const id of ids)next=exchangeWithBank(next,id,grants[id]);
+ for(const id of ids)next=exchangeCrownsBank(next,id,grants[id]);
  return {...next,base:{...next.base,lastProduction:ids.map(id=>Object.fromEntries(RESOURCES.map(k=>[k,grants[id][k]])) as Resources),shortages},lastCommodityProduction:Object.fromEntries(ids.map(id=>[id,Object.fromEntries(COMMODITIES.map(k=>[k,grants[id][k]])) as Commodities])),commodityShortages};
 }
 export function beginCrownsSeven(state:CrownsMatchState):CrownsMatchState{
@@ -71,7 +72,7 @@ export function beginCrownsSeven(state:CrownsMatchState):CrownsMatchState{
  * composed by the future full Crowns reducer, not by the classic reducer. */
 export function rollCrownsProduction(board:Board,state:CrownsMatchState,action:{playerId:number;dice:[number,number]}):CrownsMatchState{
  const b=state.base;
- if(b.phase!=='roll'||b.offer||b.active!==action.playerId||action.dice.length!==2||action.dice.some(n=>!Number.isInteger(n)||n<1||n>6))throw Error('Illegal crowns roll');
+ if(b.phase!=='roll'||b.offer||state.pendingKnightRetreat||b.active!==action.playerId||action.dice.length!==2||action.dice.some(n=>!Number.isInteger(n)||n<1||n>6))throw Error('Illegal crowns roll');
  const total=action.dice[0]+action.dice[1],produced=produceCrowns(board,state,total);
  const next:CrownsMatchState={...produced,base:{...produced.base,phase:'action',dice:[...action.dice]}};
  return total===7?beginCrownsSeven(next):next;
@@ -79,13 +80,13 @@ export function rollCrownsProduction(board:Board,state:CrownsMatchState,action:{
 export interface CrownsDiscardAction{kind:'crownsDiscard';playerId:number;cards:CrownsBundle}
 export function applyCrownsDiscard(state:CrownsMatchState,action:CrownsDiscardAction):CrownsMatchState{
  const b=state.base,required=b.development.discards[action.playerId],cards=action.cards;
- if(b.phase!=='discard'||b.offer||!required||!cards||Object.keys(cards).length!==CROWNS_CARDS.length||CROWNS_CARDS.some(k=>!Number.isSafeInteger(cards[k])||cards[k]<0)||CROWNS_CARDS.reduce((n,k)=>n+cards[k],0)!==required)throw Error('Invalid crowns discard');
- const next=exchangeWithBank(state,action.playerId,Object.fromEntries(CROWNS_CARDS.map(k=>[k,-cards[k]])) as CrownsBundle);
+ if(b.phase!=='discard'||b.offer||state.pendingKnightRetreat||!required||!cards||Object.keys(cards).length!==CROWNS_CARDS.length||CROWNS_CARDS.some(k=>!Number.isSafeInteger(cards[k])||cards[k]<0)||CROWNS_CARDS.reduce((n,k)=>n+cards[k],0)!==required)throw Error('Invalid crowns discard');
+ const next=exchangeCrownsBank(state,action.playerId,Object.fromEntries(CROWNS_CARDS.map(k=>[k,-cards[k]])) as CrownsBundle);
  const discards={...b.development.discards};delete discards[action.playerId];
  return {...next,base:{...next.base,phase:Object.keys(discards).length?'discard':'robber',development:{...b.development,discards}}};
 }
-function actionWindow(state:CrownsMatchState,id:number):boolean{
- return state.base.phase==='action'&&!state.base.offer&&state.base.active===id&&!!state.seats[id];
+export function crownsActionWindow(state:CrownsMatchState,id:number):boolean{
+ return state.base.phase==='action'&&!state.base.offer&&!state.pendingKnightRetreat&&state.base.active===id&&!!state.seats[id];
 }
 export function crownsTradeRate(board:Board,state:CrownsMatchState,id:number,give:CrownsCard):2|3|4{
  if(!CROWNS_CARDS.includes(give))throw Error('Unknown card');
@@ -96,12 +97,12 @@ export function crownsTradeRate(board:Board,state:CrownsMatchState,id:number,giv
 export interface CrownsBankTradeAction{kind:'crownsBankTrade';playerId:number;give:CrownsCard;want:CrownsCard}
 export function applyCrownsBankTrade(board:Board,state:CrownsMatchState,action:CrownsBankTradeAction):CrownsMatchState{
  const {playerId,give,want}=action;
- if(!actionWindow(state,playerId)||give===want||!CROWNS_CARDS.includes(give)||!CROWNS_CARDS.includes(want))throw Error('Illegal crowns bank trade');
- return exchangeWithBank(state,playerId,{[give]:-crownsTradeRate(board,state,playerId,give),[want]:1});
+ if(!crownsActionWindow(state,playerId)||give===want||!CROWNS_CARDS.includes(give)||!CROWNS_CARDS.includes(want))throw Error('Illegal crowns bank trade');
+ return exchangeCrownsBank(state,playerId,{[give]:-crownsTradeRate(board,state,playerId,give),[want]:1});
 }
 export function legalWallSites(state:CrownsMatchState):string[]{
  const id=state.base.active;
- if(!actionWindow(state,id)||crownsHand(state,id).hill<WALL_COST)return [];
+ if(!crownsActionWindow(state,id)||crownsHand(state,id).hill<WALL_COST)return [];
  const cities=state.base.settlements.filter(b=>b.playerId===id&&b.kind==='city');
  if(cities.filter(b=>state.walls.includes(b.vertexId)).length>=WALL_LIMIT)return [];
  return cities.filter(b=>!state.walls.includes(b.vertexId)).map(b=>b.vertexId);
@@ -109,6 +110,6 @@ export function legalWallSites(state:CrownsMatchState):string[]{
 export interface BuildWallAction{kind:'buildWall';playerId:number;vertexId:string}
 export function applyWallBuild(state:CrownsMatchState,action:BuildWallAction):CrownsMatchState{
  if(action.playerId!==state.base.active||!legalWallSites(state).includes(action.vertexId))throw Error('Illegal city wall');
- const next=exchangeWithBank(state,action.playerId,{hill:-WALL_COST});
+ const next=exchangeCrownsBank(state,action.playerId,{hill:-WALL_COST});
  return {...next,walls:[...state.walls,action.vertexId]};
 }
