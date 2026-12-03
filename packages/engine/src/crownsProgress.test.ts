@@ -38,7 +38,7 @@ describe('Crowns progress cards',()=>{
   expect(next.progress.hands[0]).toHaveLength(0);expect(crownsScore(next,0)).toBe(crownsScore(state,0)+1);totals(next);
  });
  it('enforces mandatory overflow discard and returns the chosen card to the bottom',()=>{
-  const {board,state}=fixture();let s=state;
+  const {board,state}=fixture();let s:CrownsMatchState=state;
   for(let i=0;i<3;i++)s=specific(s,1,'science','harvest');
   for(let i=0;i<2;i++)s=specific(s,1,'trade','market');
   expect(progressDecisionPlayer(s)).toBe(1);expect(crownsActionWindow(s,0)).toBe(false);
