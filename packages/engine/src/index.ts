@@ -136,3 +136,5 @@ export * from './crowns';
 export * from './crownsEconomy';
 
 export * from './crownsKnights';
+
+export * from './crownsCities';

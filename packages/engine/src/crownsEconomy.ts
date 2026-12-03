@@ -2,7 +2,7 @@ import type {Board} from './index';
 import {RESOURCES} from './economy';
 import {emptyResources,type Resource,type Resources} from './setup';
 import {tradeRate} from './trade';
-import {COMMODITIES,emptyCommodities,type Commodity,type Commodities,type CrownsMatchState} from './crowns';
+import {COMMODITIES,CITY_PERK_LEVEL,emptyCommodities,type Commodity,type Commodities,type CrownsMatchState} from './crowns';
 
 export type CrownsCard=Resource|Commodity;
 export type CrownsBundle=Resources&Commodities;
@@ -72,25 +72,32 @@ export function beginCrownsSeven(state:CrownsMatchState):CrownsMatchState{
  * composed by the future full Crowns reducer, not by the classic reducer. */
 export function rollCrownsProduction(board:Board,state:CrownsMatchState,action:{playerId:number;dice:[number,number]}):CrownsMatchState{
  const b=state.base;
- if(b.phase!=='roll'||b.offer||state.pendingKnightRetreat||b.active!==action.playerId||action.dice.length!==2||action.dice.some(n=>!Number.isInteger(n)||n<1||n>6))throw Error('Illegal crowns roll');
+ if(b.phase!=='roll'||b.offer||state.pendingKnightRetreat||state.pendingScience.length||b.active!==action.playerId||action.dice.length!==2||action.dice.some(n=>!Number.isInteger(n)||n<1||n>6))throw Error('Illegal crowns roll');
  const total=action.dice[0]+action.dice[1],produced=produceCrowns(board,state,total);
  const next:CrownsMatchState={...produced,base:{...produced.base,phase:'action',dice:[...action.dice]}};
- return total===7?beginCrownsSeven(next):next;
+ if(total===7)return beginCrownsSeven(next);
+ // Science level three grants a choice only when no basic or commodity
+ // production was actually received. Resolve seats in turn order.
+ const ids=b.players.map(p=>p.id),start=ids.indexOf(b.active);
+ const ordered=[...ids.slice(start),...ids.slice(0,start)];
+ const pendingScience=RESOURCES.some(k=>next.base.bank[k]>0)?ordered.filter(id=>next.seats[id].improvements.science>=CITY_PERK_LEVEL&&next.base.settlements.some(s=>s.playerId===id&&s.kind==='city')&&RESOURCES.every(k=>next.base.lastProduction[ids.indexOf(id)][k]===0)&&COMMODITIES.every(k=>next.lastCommodityProduction[id][k]===0)):[];
+ return {...next,pendingScience};
 }
 export interface CrownsDiscardAction{kind:'crownsDiscard';playerId:number;cards:CrownsBundle}
 export function applyCrownsDiscard(state:CrownsMatchState,action:CrownsDiscardAction):CrownsMatchState{
  const b=state.base,required=b.development.discards[action.playerId],cards=action.cards;
- if(b.phase!=='discard'||b.offer||state.pendingKnightRetreat||!required||!cards||Object.keys(cards).length!==CROWNS_CARDS.length||CROWNS_CARDS.some(k=>!Number.isSafeInteger(cards[k])||cards[k]<0)||CROWNS_CARDS.reduce((n,k)=>n+cards[k],0)!==required)throw Error('Invalid crowns discard');
+ if(b.phase!=='discard'||b.offer||state.pendingKnightRetreat||state.pendingScience.length||!required||!cards||Object.keys(cards).length!==CROWNS_CARDS.length||CROWNS_CARDS.some(k=>!Number.isSafeInteger(cards[k])||cards[k]<0)||CROWNS_CARDS.reduce((n,k)=>n+cards[k],0)!==required)throw Error('Invalid crowns discard');
  const next=exchangeCrownsBank(state,action.playerId,Object.fromEntries(CROWNS_CARDS.map(k=>[k,-cards[k]])) as CrownsBundle);
  const discards={...b.development.discards};delete discards[action.playerId];
  return {...next,base:{...next.base,phase:Object.keys(discards).length?'discard':'robber',development:{...b.development,discards}}};
 }
 export function crownsActionWindow(state:CrownsMatchState,id:number):boolean{
- return state.base.phase==='action'&&!state.base.offer&&!state.pendingKnightRetreat&&state.base.active===id&&!!state.seats[id];
+ return state.base.phase==='action'&&!state.base.offer&&!state.pendingKnightRetreat&&!state.pendingScience.length&&state.base.active===id&&!!state.seats[id];
 }
 export function crownsTradeRate(board:Board,state:CrownsMatchState,id:number,give:CrownsCard):2|3|4{
  if(!CROWNS_CARDS.includes(give))throw Error('Unknown card');
  if(!isCommodity(give))return tradeRate(board,state.base,id,give);
+ if((state.seats[id]?.improvements.trade??0)>=CITY_PERK_LEVEL)return 2;
  const owned=new Set(state.base.settlements.filter(b=>b.playerId===id).map(b=>b.vertexId));
  return board.harbors.some(h=>h.resource===null&&board.edges.some(e=>e.id===h.edgeId&&(owned.has(e.a)||owned.has(e.b))))?3:4;
 }
