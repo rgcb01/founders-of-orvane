@@ -2,7 +2,6 @@ import type {Board,BoardSize} from './index';
 import {createSetup,applySetup,legalSettlements,legalRoads,type SetupState,type PlayerCount,type SetupAction} from './setup';
 import {startGame,type GameState} from './economy';
 import {createProgress,type ProgressState} from './progressDeck';
-import {seededRandom} from './index';
 import {awardHolder,longestRoad} from './victory';
 
 export const CROWNS_SCENARIO_ID='crowns-knights-v1' as const;
@@ -79,7 +78,7 @@ export function applyCrownsSetup(board:Board,state:CrownsSetupState,action:Crown
 }
 /** The second snake-order placement is a city. Starting income is one
  * basic resource per adjacent productive tile, as in the common setup. */
-export function startCrownsMatch(board:Board,state:CrownsSetupState,random:()=>number=seededRandom(board.seed+':crowns-progress')):CrownsMatchState{
+export function startCrownsMatch(board:Board,state:CrownsSetupState,random:()=>number=Math.random):CrownsMatchState{
  if(state.scenario!==CROWNS_SCENARIO_ID||state.revision!==CROWNS_RULES_REVISION)throw new Error('Unsupported crowns setup');
  const s=state.placement;
  const base=startGame(board,s,()=>0);
