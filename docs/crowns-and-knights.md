@@ -69,3 +69,17 @@ Invasion strength is the number of cities (including metropolises); defense is t
 When defense fails, the lowest contributing seats among those with a vulnerable city each choose one of their non-metropolis cities to downgrade. Protected metropolises and seats without vulnerable cities are excluded from the weakest-seat comparison. Walls on the lost city are removed. If all five settlement pieces are already deployed, remove the city instead of exceeding the reserve. Road pieces remain. Development levels persist. These loss and tie rules are provisional design decisions. Mandatory losses pause production, normal actions and victory evaluation until the last affected seat resolves its choice.
 
 Before the first invasion a seven still triggers mixed-hand discards, but cannot move the robber. Once the first invasion resolves, the same roll can unlock ordinary robber movement. Theft samples one card uniformly from the victim's combined basic resource and commodity hand. A previously activated knight adjacent to the robber can chase it during its owner's action window and spends activation. Event track faces are recorded for the forthcoming progress deck rules, not yet awarded. The scenario is still locked and full match dispatch, bots, persistence and UI remain pending.
+
+## 3.0.6 — Progress cards
+
+Three independently shuffled decks of 13 cards (four action kinds with three copies each, plus one public victory card per track). Randomness is injectable, independent of the public map seed. Each card has a stable unique identity. On a colored event, each eligible seat draws from that track in cyclic order from the roller. The first numbered die is the red die: development level must be positive and its level plus one must reach the red face. Victory cards score immediately; ordinary cards stay private, with a four-card limit and mandatory overflow discard. Played or discarded cards return to their deck's bottom. Tied defender entitlements are redeemed from a chosen nonempty deck, or waived if all decks are empty. Resolve science, robber/discard and invasion decisions before progress overflow or defender redemption; ordinary actions and victory wait for mandatory choices.
+
+| Science | Commerce | Politics |
+|---|---|---|
+| Harvest: two wheat | Caravan: two chosen basic resources | Muster: free basic knight |
+| Survey: wood and brick | Market: two cloth | Drill: free knight activation |
+| Masonry: free wall | Broker: exchange one card for another | Diplomacy: two coins |
+| Scribe: two paper | Guild: wood and one chosen commodity | Fortify: ore and wheat |
+| Scholarship: one VP | Treasury: one VP | Charter: one VP |
+
+Effects validate phase, ownership, reserve, geometry and supply before consuming a card. Action cards may be played in the active action window, subject to legal targets. These original provisional card names, quantities and effects require playtesting; the full action dispatcher, legal-action enumeration, bot privacy projection and save/UI validation remain in 3.0.7–3.0.9.
