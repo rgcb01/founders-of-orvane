@@ -6,7 +6,7 @@ function fixture(){
  const initial=startCrownsMatch(real,setup);
  // Small deterministic road topology; production tiles aren't relevant to knight geometry.
  const vertices='abcdefghi'.split('').map((id,x)=>({id,x,y:0,tiles:[]}));
- const edges=['ab','bc','cd','de','ef','cg','gh','hi'].map(id=>({id,a:id[0],b:id[1],tiles:[]}));
+ const edges=['ab','bc','cd','de','ef','cg','gh','hi','ci'].map(id=>({id,a:id[0],b:id[1],tiles:[]}));
  const board:Board={...real,vertices,edges,harbors:[],tiles:[]};
  const state:CrownsMatchState={...initial,base:{...initial.base,active:0,phase:'action',turn:3,roads:['ab','bc','cd','de','ef'].map(edgeId=>({edgeId,playerId:0})).concat(['cg','gh'].map(edgeId=>({edgeId,playerId:1}))),settlements:[{vertexId:'a',playerId:0,kind:'city'}],players:initial.base.players.map(p=>({...p,resources:p.id===0?{forest:3,pasture:6,field:4,hill:3,mountain:6}:emptyResources()})),bank:{forest:16,pasture:13,field:15,hill:16,mountain:13}}};
  return {board,state};
@@ -71,6 +71,7 @@ describe('Crowns knights',()=>{
   expect(crownsLongestRoad(board,s,0)).toBe(3);
   expect(evaluateCrownsVictory(board,s).base.awards.longestRoad).toBeNull();
   expect(crownsLegalBuilds(board,s,'settlement')).not.toContain('c');
-  expect(crownsLegalBuilds(board,s,'road')).not.toContain('cg');
+  expect(crownsLegalBuilds(board,state,'road')).toContain('ci');
+  expect(crownsLegalBuilds(board,s,'road')).not.toContain('ci');
  });
 });
