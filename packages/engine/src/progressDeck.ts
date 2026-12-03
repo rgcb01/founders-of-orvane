@@ -14,9 +14,10 @@ export interface ProgressState{
 }
 export const PROGRESS_HAND_LIMIT=4;
 export const PROGRESS_COPIES=3;
+export const PROGRESS_VICTORY_KINDS:readonly ProgressKind[]=['scholarship','treasury','charter'];
 export function createProgress(ids:number[],random:()=>number):ProgressState{
  const decks=Object.fromEntries((Object.keys(PROGRESS_KINDS) as CityTrack[]).map(track=>{
-  const cards=PROGRESS_KINDS[track].flatMap(kind=>Array.from({length:PROGRESS_COPIES},(_,i)=>({id:track+':'+kind+':'+i,kind,track})));
+  const cards=PROGRESS_KINDS[track].flatMap(kind=>Array.from({length:PROGRESS_VICTORY_KINDS.includes(kind)?1:PROGRESS_COPIES},(_,i)=>({id:track+':'+kind+':'+i,kind,track})));
   for(let i=cards.length-1;i>0;i--){const value=random();if(!Number.isFinite(value)||value<0||value>=1)throw Error('Invalid progress randomness');const j=Math.floor(value*(i+1));[cards[i],cards[j]]=[cards[j],cards[i]];}
   return [track,cards];
  })) as ProgressState['decks'];
