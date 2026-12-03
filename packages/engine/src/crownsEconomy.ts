@@ -66,13 +66,12 @@ export function produceCrowns(board:Board,state:CrownsMatchState,total:number):C
 }
 export function beginCrownsSeven(state:CrownsMatchState):CrownsMatchState{
  const discards=Object.fromEntries(state.base.players.filter(p=>crownsHandSize(state,p.id)>crownsHandLimit(state,p.id)).map(p=>[p.id,Math.floor(crownsHandSize(state,p.id)/2)]));
- return {...state,base:{...state.base,phase:Object.keys(discards).length?'discard':'robber',development:{...state.base.development,discards,resume:'action'}}};
+ return {...state,base:{...state.base,phase:Object.keys(discards).length?'discard':state.barbarian.attacks>0?'robber':'action',development:{...state.base.development,discards,resume:'action'}}};
 }
-/** Production-only roll transition. Event die / first invasion rules will be
- * composed by the future full Crowns reducer, not by the classic reducer. */
+/** Production-only roll transition. Event die and invasion decisions are composed by the Crowns event adapter. */
 export function rollCrownsProduction(board:Board,state:CrownsMatchState,action:{playerId:number;dice:[number,number]}):CrownsMatchState{
  const b=state.base;
- if(b.phase!=='roll'||b.offer||state.pendingKnightRetreat||state.pendingScience.length||b.active!==action.playerId||action.dice.length!==2||action.dice.some(n=>!Number.isInteger(n)||n<1||n>6))throw Error('Illegal crowns roll');
+ if(b.phase!=='roll'||b.offer||state.pendingInvasion||state.pendingKnightRetreat||state.pendingScience.length||b.active!==action.playerId||action.dice.length!==2||action.dice.some(n=>!Number.isInteger(n)||n<1||n>6))throw Error('Illegal crowns roll');
  const total=action.dice[0]+action.dice[1],produced=produceCrowns(board,state,total);
  const next:CrownsMatchState={...produced,base:{...produced.base,phase:'action',dice:[...action.dice]}};
  if(total===7)return beginCrownsSeven(next);
@@ -86,13 +85,13 @@ export function rollCrownsProduction(board:Board,state:CrownsMatchState,action:{
 export interface CrownsDiscardAction{kind:'crownsDiscard';playerId:number;cards:CrownsBundle}
 export function applyCrownsDiscard(state:CrownsMatchState,action:CrownsDiscardAction):CrownsMatchState{
  const b=state.base,required=b.development.discards[action.playerId],cards=action.cards;
- if(b.phase!=='discard'||b.offer||state.pendingKnightRetreat||state.pendingScience.length||!required||!cards||Object.keys(cards).length!==CROWNS_CARDS.length||CROWNS_CARDS.some(k=>!Number.isSafeInteger(cards[k])||cards[k]<0)||CROWNS_CARDS.reduce((n,k)=>n+cards[k],0)!==required)throw Error('Invalid crowns discard');
+ if(b.phase!=='discard'||b.offer||state.pendingInvasion||state.pendingKnightRetreat||state.pendingScience.length||!required||!cards||Object.keys(cards).length!==CROWNS_CARDS.length||CROWNS_CARDS.some(k=>!Number.isSafeInteger(cards[k])||cards[k]<0)||CROWNS_CARDS.reduce((n,k)=>n+cards[k],0)!==required)throw Error('Invalid crowns discard');
  const next=exchangeCrownsBank(state,action.playerId,Object.fromEntries(CROWNS_CARDS.map(k=>[k,-cards[k]])) as CrownsBundle);
  const discards={...b.development.discards};delete discards[action.playerId];
  return {...next,base:{...next.base,phase:Object.keys(discards).length?'discard':'robber',development:{...b.development,discards}}};
 }
 export function crownsActionWindow(state:CrownsMatchState,id:number):boolean{
- return state.base.phase==='action'&&!state.base.offer&&!state.pendingKnightRetreat&&!state.pendingScience.length&&state.base.active===id&&!!state.seats[id];
+ return state.base.phase==='action'&&!state.base.offer&&!state.pendingInvasion&&!state.pendingKnightRetreat&&!state.pendingScience.length&&state.base.active===id&&!!state.seats[id];
 }
 export function crownsTradeRate(board:Board,state:CrownsMatchState,id:number,give:CrownsCard):2|3|4{
  if(!CROWNS_CARDS.includes(give))throw Error('Unknown card');
