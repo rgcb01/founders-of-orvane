@@ -1,6 +1,8 @@
 import type {Board,BoardSize} from './index';
 import {createSetup,applySetup,legalSettlements,legalRoads,type SetupState,type PlayerCount,type SetupAction} from './setup';
 import {startGame,type GameState} from './economy';
+import {createProgress,type ProgressState} from './progressDeck';
+import {seededRandom} from './index';
 import {awardHolder,longestRoad} from './victory';
 
 export const CROWNS_SCENARIO_ID='crowns-knights-v1' as const;
@@ -54,6 +56,7 @@ export interface CrownsMatchState{
  lastEvent:CrownsEventFace|null;
  lastInvasion:InvasionReport|null;
  pendingInvasion:PendingInvasion|null;
+ progress:ProgressState;
 }
 export const BARBARIAN_DISTANCE=7;
 export function emptyCommodities():Commodities{return {paper:0,cloth:0,coin:0};}
@@ -76,7 +79,7 @@ export function applyCrownsSetup(board:Board,state:CrownsSetupState,action:Crown
 }
 /** The second snake-order placement is a city. Starting income is one
  * basic resource per adjacent productive tile, as in the common setup. */
-export function startCrownsMatch(board:Board,state:CrownsSetupState):CrownsMatchState{
+export function startCrownsMatch(board:Board,state:CrownsSetupState,random:()=>number=seededRandom(board.seed+':crowns-progress')):CrownsMatchState{
  if(state.scenario!==CROWNS_SCENARIO_ID||state.revision!==CROWNS_RULES_REVISION)throw new Error('Unsupported crowns setup');
  const s=state.placement;
  const base=startGame(board,s,()=>0);
@@ -87,13 +90,13 @@ export function startCrownsMatch(board:Board,state:CrownsSetupState):CrownsMatch
   base:{...base,settlements:base.settlements.map(b=>({...b,kind:cityIds.has(b.vertexId)?'city':'settlement'})),development:{...base.development,deck:[]}},
   seats:Object.fromEntries(s.players.map(p=>[p.id,{commodities:emptyCommodities(),improvements:{science:0,trade:0,politics:0},defenderPoints:0,defenderProgressRewards:0}])),
   commodityBank:{paper:capacity,cloth:capacity,coin:capacity},lastCommodityProduction:Object.fromEntries(s.players.map(p=>[p.id,emptyCommodities()])),commodityShortages:[],knights:[],pendingKnightRetreat:null,pendingScience:[],walls:[],metropolises:[],
-  barbarian:{distance:BARBARIAN_DISTANCE,attacks:0},lastEvent:null,lastInvasion:null,pendingInvasion:null
+  barbarian:{distance:BARBARIAN_DISTANCE,attacks:0},lastEvent:null,lastInvasion:null,pendingInvasion:null,progress:createProgress(s.players.map(p=>p.id),random)
  };
  return evaluateCrownsVictory(board,match);
 }
 export function crownsScore(state:CrownsMatchState,id:number):number{
  const buildings=state.base.settlements.filter(b=>b.playerId===id).reduce((n,b)=>n+(b.kind==='city'?2:1),0);
- return buildings+(state.base.awards.longestRoad===id?2:0)+state.metropolises.filter(m=>m.playerId===id).length*2+(state.seats[id]?.defenderPoints??0);
+ return buildings+(state.base.awards.longestRoad===id?2:0)+state.metropolises.filter(m=>m.playerId===id).length*2+(state.seats[id]?.defenderPoints??0)+(state.progress.scored[id]?.length??0);
 }
 /** Mandatory effects must finish before victory is evaluated. Largest Army
  * and the classic development-card VP system are intentionally absent. */
@@ -105,7 +108,7 @@ export function crownsLongestRoad(board:Board,state:CrownsMatchState,id:number):
 }
 export function evaluateCrownsVictory(board:Board,state:CrownsMatchState):CrownsMatchState{
  const s=state.base;
- if(s.phase==='finished'||state.pendingKnightRetreat||state.pendingScience.length||state.pendingInvasion)return state;
+ if(s.phase==='finished'||state.pendingKnightRetreat||state.pendingScience.length||state.pendingInvasion||state.progress.pendingDiscards.length||Object.values(state.seats).some(seat=>seat.defenderProgressRewards>0))return state;
  const roadLengths=Object.fromEntries(s.players.map(p=>[p.id,crownsLongestRoad(board,state,p.id)]));
  const base={...s,awards:{roadLengths,longestRoad:awardHolder(roadLengths,5,s.awards.longestRoad),largestArmy:null}};
  const next={...state,base};
