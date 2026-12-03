@@ -94,10 +94,10 @@ export function crownsLongestRoad(board:Board,state:CrownsMatchState,id:number):
 }
 export function evaluateCrownsVictory(board:Board,state:CrownsMatchState):CrownsMatchState{
  const s=state.base;
- if(s.phase==='finished')return state;
+ if(s.phase==='finished'||state.pendingKnightRetreat)return state;
  const roadLengths=Object.fromEntries(s.players.map(p=>[p.id,crownsLongestRoad(board,state,p.id)]));
  const base={...s,awards:{roadLengths,longestRoad:awardHolder(roadLengths,5,s.awards.longestRoad),largestArmy:null}};
  const next={...state,base};
- if((base.phase==='roll'||base.phase==='action')&&!base.offer&&!state.pendingKnightRetreat&&crownsScore(next,base.active)>=CROWNS_VICTORY_TARGET)return {...next,base:{...base,phase:'finished',winner:base.active}};
+ if((base.phase==='roll'||base.phase==='action')&&!base.offer&&crownsScore(next,base.active)>=CROWNS_VICTORY_TARGET)return {...next,base:{...base,phase:'finished',winner:base.active}};
  return next;
 }
