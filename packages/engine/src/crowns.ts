@@ -14,7 +14,8 @@ export type CityTrack=typeof CITY_TRACKS[number];
 export type CityLevels=Record<CityTrack,number>;
 export const TRACK_COMMODITY:Readonly<Record<CityTrack,Commodity>>=Object.freeze({science:'paper',trade:'cloth',politics:'coin'});
 export type KnightRank=1|2|3;
-export interface BoardKnight{vertexId:string;playerId:number;rank:KnightRank;active:boolean;activatedTurn:number|null}
+export interface BoardKnight{vertexId:string;playerId:number;rank:KnightRank;active:boolean;activatedTurn:number|null;promotedTurn?:number}
+export interface KnightRetreat{knight:BoardKnight;fromVertexId:string}
 export interface Metropolis{track:CityTrack;vertexId:string;playerId:number}
 export interface CrownsSeat{
  commodities:Commodities;
@@ -38,6 +39,7 @@ export interface CrownsMatchState{
  lastCommodityProduction:Record<number,Commodities>;
  commodityShortages:Commodity[];
  knights:BoardKnight[];
+ pendingKnightRetreat:KnightRetreat|null;
  walls:string[];
  metropolises:Metropolis[];
  barbarian:{distance:number;attacks:number};
@@ -73,7 +75,7 @@ export function startCrownsMatch(board:Board,state:CrownsSetupState):CrownsMatch
   scenario:CROWNS_SCENARIO_ID,revision:CROWNS_RULES_REVISION,
   base:{...base,settlements:base.settlements.map(b=>({...b,kind:cityIds.has(b.vertexId)?'city':'settlement'})),development:{...base.development,deck:[]}},
   seats:Object.fromEntries(s.players.map(p=>[p.id,{commodities:emptyCommodities(),improvements:{science:0,trade:0,politics:0},defenderPoints:0}])),
-  commodityBank:{paper:capacity,cloth:capacity,coin:capacity},lastCommodityProduction:Object.fromEntries(s.players.map(p=>[p.id,emptyCommodities()])),commodityShortages:[],knights:[],walls:[],metropolises:[],
+  commodityBank:{paper:capacity,cloth:capacity,coin:capacity},lastCommodityProduction:Object.fromEntries(s.players.map(p=>[p.id,emptyCommodities()])),commodityShortages:[],knights:[],pendingKnightRetreat:null,walls:[],metropolises:[],
   barbarian:{distance:BARBARIAN_DISTANCE,attacks:0}
  };
  return evaluateCrownsVictory(board,match);
@@ -84,12 +86,18 @@ export function crownsScore(state:CrownsMatchState,id:number):number{
 }
 /** Mandatory effects must finish before victory is evaluated. Largest Army
  * and the classic development-card VP system are intentionally absent. */
+export function crownsLongestRoad(board:Board,state:CrownsMatchState,id:number):number{
+ // Opposing knights interrupt a trail just like opposing buildings. Own
+ // knights do not create new edges or grant ownership of junctions.
+ const blockers=state.knights.filter(k=>k.playerId!==id).map(k=>({vertexId:k.vertexId,playerId:k.playerId,kind:'settlement' as const}));
+ return longestRoad(board,{roads:state.base.roads,settlements:[...state.base.settlements,...blockers]},id);
+}
 export function evaluateCrownsVictory(board:Board,state:CrownsMatchState):CrownsMatchState{
  const s=state.base;
  if(s.phase==='finished')return state;
- const roadLengths=Object.fromEntries(s.players.map(p=>[p.id,longestRoad(board,s,p.id)]));
+ const roadLengths=Object.fromEntries(s.players.map(p=>[p.id,crownsLongestRoad(board,state,p.id)]));
  const base={...s,awards:{roadLengths,longestRoad:awardHolder(roadLengths,5,s.awards.longestRoad),largestArmy:null}};
  const next={...state,base};
- if((base.phase==='roll'||base.phase==='action')&&!base.offer&&crownsScore(next,base.active)>=CROWNS_VICTORY_TARGET)return {...next,base:{...base,phase:'finished',winner:base.active}};
+ if((base.phase==='roll'||base.phase==='action')&&!base.offer&&!state.pendingKnightRetreat&&crownsScore(next,base.active)>=CROWNS_VICTORY_TARGET)return {...next,base:{...base,phase:'finished',winner:base.active}};
  return next;
 }
