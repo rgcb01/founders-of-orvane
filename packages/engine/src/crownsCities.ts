@@ -43,7 +43,7 @@ export function applyCityImprovement(board:Board,state:CrownsMatchState,action:I
  return evaluateCrownsVictory(board,next);
 }
 export function scienceRewardOptions(state:CrownsMatchState,id:number):Resource[]{
- if(state.base.phase!=='action'||state.base.offer||state.pendingKnightRetreat||state.pendingScience[0]!==id)return [];
+ if(state.base.phase!=='action'||state.base.offer||state.pendingInvasion||state.pendingKnightRetreat||state.pendingScience[0]!==id)return [];
  return RESOURCES.filter(k=>state.base.bank[k]>0);
 }
 export function applyScienceReward(board:Board,state:CrownsMatchState,action:ScienceRewardAction):CrownsMatchState{

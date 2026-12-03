@@ -20,10 +20,14 @@ export type KnightRank=1|2|3;
 export interface BoardKnight{vertexId:string;playerId:number;rank:KnightRank;active:boolean;activatedTurn:number|null;promotedTurn?:number}
 export interface KnightRetreat{knight:BoardKnight;fromVertexId:string}
 export interface Metropolis{track:CityTrack;vertexId:string;playerId:number}
+export type CrownsEventFace='barbarian'|CityTrack;
+export interface InvasionReport{attack:number;strength:number;defense:number;outcome:'defended'|'defeated';contributions:Record<number,number>;defenders:number[];losses:{playerId:number;vertexId:string;removed:boolean}[]}
+export interface PendingInvasion{dice:[number,number];losers:number[]}
 export interface CrownsSeat{
  commodities:Commodities;
  improvements:CityLevels;
  defenderPoints:number;
+ defenderProgressRewards:number;
 }
 export interface CrownsSetupState{
  scenario:typeof CROWNS_SCENARIO_ID;
@@ -47,6 +51,9 @@ export interface CrownsMatchState{
  walls:string[];
  metropolises:Metropolis[];
  barbarian:{distance:number;attacks:number};
+ lastEvent:CrownsEventFace|null;
+ lastInvasion:InvasionReport|null;
+ pendingInvasion:PendingInvasion|null;
 }
 export const BARBARIAN_DISTANCE=7;
 export function emptyCommodities():Commodities{return {paper:0,cloth:0,coin:0};}
@@ -78,9 +85,9 @@ export function startCrownsMatch(board:Board,state:CrownsSetupState):CrownsMatch
  const match:CrownsMatchState={
   scenario:CROWNS_SCENARIO_ID,revision:CROWNS_RULES_REVISION,
   base:{...base,settlements:base.settlements.map(b=>({...b,kind:cityIds.has(b.vertexId)?'city':'settlement'})),development:{...base.development,deck:[]}},
-  seats:Object.fromEntries(s.players.map(p=>[p.id,{commodities:emptyCommodities(),improvements:{science:0,trade:0,politics:0},defenderPoints:0}])),
+  seats:Object.fromEntries(s.players.map(p=>[p.id,{commodities:emptyCommodities(),improvements:{science:0,trade:0,politics:0},defenderPoints:0,defenderProgressRewards:0}])),
   commodityBank:{paper:capacity,cloth:capacity,coin:capacity},lastCommodityProduction:Object.fromEntries(s.players.map(p=>[p.id,emptyCommodities()])),commodityShortages:[],knights:[],pendingKnightRetreat:null,pendingScience:[],walls:[],metropolises:[],
-  barbarian:{distance:BARBARIAN_DISTANCE,attacks:0}
+  barbarian:{distance:BARBARIAN_DISTANCE,attacks:0},lastEvent:null,lastInvasion:null,pendingInvasion:null
  };
  return evaluateCrownsVictory(board,match);
 }
@@ -98,7 +105,7 @@ export function crownsLongestRoad(board:Board,state:CrownsMatchState,id:number):
 }
 export function evaluateCrownsVictory(board:Board,state:CrownsMatchState):CrownsMatchState{
  const s=state.base;
- if(s.phase==='finished'||state.pendingKnightRetreat||state.pendingScience.length)return state;
+ if(s.phase==='finished'||state.pendingKnightRetreat||state.pendingScience.length||state.pendingInvasion)return state;
  const roadLengths=Object.fromEntries(s.players.map(p=>[p.id,crownsLongestRoad(board,state,p.id)]));
  const base={...s,awards:{roadLengths,longestRoad:awardHolder(roadLengths,5,s.awards.longestRoad),largestArmy:null}};
  const next={...state,base};
