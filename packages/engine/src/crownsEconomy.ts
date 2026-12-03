@@ -88,7 +88,7 @@ export function applyCrownsDiscard(state:CrownsMatchState,action:CrownsDiscardAc
  if(b.phase!=='discard'||b.offer||state.pendingInvasion||state.pendingKnightRetreat||state.pendingScience.length||!required||!cards||Object.keys(cards).length!==CROWNS_CARDS.length||CROWNS_CARDS.some(k=>!Number.isSafeInteger(cards[k])||cards[k]<0)||CROWNS_CARDS.reduce((n,k)=>n+cards[k],0)!==required)throw Error('Invalid crowns discard');
  const next=exchangeCrownsBank(state,action.playerId,Object.fromEntries(CROWNS_CARDS.map(k=>[k,-cards[k]])) as CrownsBundle);
  const discards={...b.development.discards};delete discards[action.playerId];
- return {...next,base:{...next.base,phase:Object.keys(discards).length?'discard':'robber',development:{...b.development,discards}}};
+ return {...next,base:{...next.base,phase:Object.keys(discards).length?'discard':state.barbarian.attacks>0?'robber':'action',development:{...b.development,discards}}};
 }
 export function crownsActionWindow(state:CrownsMatchState,id:number):boolean{
  return state.base.phase==='action'&&!state.base.offer&&!state.pendingInvasion&&!state.pendingKnightRetreat&&!state.pendingScience.length&&state.base.active===id&&!!state.seats[id];
