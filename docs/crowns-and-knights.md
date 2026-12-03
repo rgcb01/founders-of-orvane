@@ -33,3 +33,11 @@ Keep the engine pure TypeScript, randomness injectable, and the base game and ma
 ## 3.0.1 foundation
 
 The initial state owns commodities, city improvement levels, knights, walls, metropolises and barbarian counters. It wraps the shared base economy instead of widening every existing GameState. Its setup adapter reuses the base topology and grants, then converts each second placement into a city. The classic development deck is empty in this mode and scoring never grants Largest Army. The registry marks the scenario in development; its match reducer and production rules are not yet implemented. Regression tests exercise setup and scoring for each supported seat count.
+
+## 3.0.2 — Commodity economy and walls
+
+The Crowns production transition grants one basic resource to settlements and split resource/commodity production to cities on forest, pasture and mountain tiles. Field and hill cities receive two basic resources. Both banks conserve cards independently, with no distribution for a shortage affecting multiple claimants; a single claimant receives the remaining supply. Robber-blocked tiles produce neither family. Last production and shortages are tracked separately for commodity presentation.
+
+Bank exchanges support all eight card types. Ordinary resource ports retain their rates, generic ports reduce commodity exchange to 3:1, otherwise commodities exchange at 4:1. Domestic mixed offers and the trade-track discount are deferred to the integrated reducer/city-improvement milestone.
+
+Walls cost two bricks, attach only to an owned city, are limited to three per seat and raise safe hand capacity by two each (7, 9, 11, 13). Mixed hands count resources and commodities together, and excess hands discard half rounded down. Discards return cards to the corresponding bank. The production-only roll adapter and discard transition are independent of the classic reducer. Event die, first-invasion robber restriction, mixed-card theft, wall removal on city loss and unified action dispatch are deferred. No playable scenario yet; CI pending.

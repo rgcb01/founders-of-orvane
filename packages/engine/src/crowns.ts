@@ -35,6 +35,8 @@ export interface CrownsMatchState{
  base:GameState;
  seats:Record<number,CrownsSeat>;
  commodityBank:Commodities;
+ lastCommodityProduction:Record<number,Commodities>;
+ commodityShortages:Commodity[];
  knights:BoardKnight[];
  walls:string[];
  metropolises:Metropolis[];
@@ -71,7 +73,7 @@ export function startCrownsMatch(board:Board,state:CrownsSetupState):CrownsMatch
   scenario:CROWNS_SCENARIO_ID,revision:CROWNS_RULES_REVISION,
   base:{...base,settlements:base.settlements.map(b=>({...b,kind:cityIds.has(b.vertexId)?'city':'settlement'})),development:{...base.development,deck:[]}},
   seats:Object.fromEntries(s.players.map(p=>[p.id,{commodities:emptyCommodities(),improvements:{science:0,trade:0,politics:0},defenderPoints:0}])),
-  commodityBank:{paper:capacity,cloth:capacity,coin:capacity},knights:[],walls:[],metropolises:[],
+  commodityBank:{paper:capacity,cloth:capacity,coin:capacity},lastCommodityProduction:Object.fromEntries(s.players.map(p=>[p.id,emptyCommodities()])),commodityShortages:[],knights:[],walls:[],metropolises:[],
   barbarian:{distance:BARBARIAN_DISTANCE,attacks:0}
  };
  return evaluateCrownsVictory(board,match);

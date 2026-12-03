@@ -132,3 +132,5 @@ export * from './maritimeMatch';
 export * from './maritimeMatchBot';
 
 export * from './crowns';
+
+export * from './crownsEconomy';
