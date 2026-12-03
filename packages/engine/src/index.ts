@@ -146,3 +146,5 @@ export * from './crownsProgress';
 
 export * from './crownsTrade';
 export * from './crownsMatch';
+
+export * from './crownsBot';
