@@ -1,5 +1,6 @@
 import {generateBoard,type Board,type BoardSize} from './index';
 import {generateArchipelago,type ArchipelagoBoard} from './archipelago';
+import {CROWNS_SCENARIO_ID} from './crowns';
 import type {PlayerCount} from './setup';
 
 export const BASE_SCENARIO_ID='base-v1' as const;
@@ -15,7 +16,7 @@ export interface ExpansionDefinition {
 export const EXPANSIONS:readonly ExpansionDefinition[]=Object.freeze([
  {id:'base',title:'Founders of Orvane',icon:'🏝️',milestone:'1.0',status:'playable'},
  {id:'seas',title:'Uncharted Seas',icon:'⛵',milestone:'2.0',status:'playable'},
- {id:'knights',title:'Crowns & Knights',icon:'🏰',milestone:'3.0',status:'planned'},
+ {id:'knights',title:'Crowns & Knights',icon:'🏰',milestone:'3.0',status:'in-development'},
  {id:'trade',title:'Trade & Tribes',icon:'🐪',milestone:'4.0',status:'planned'},
  {id:'exploration',title:'Beyond the Horizon',icon:'🏴‍☠️',milestone:'5.0',status:'planned'},
  {id:'campaign',title:'Grand Campaign',icon:'🌍',milestone:'6.0',status:'planned'}
@@ -53,7 +54,7 @@ export const MARITIME_SCENARIO:MaritimeScenario=Object.freeze({
  boardSize:(count:PlayerCount)=>count<=4?'standard':'extended',
  generate:generateArchipelago
 });
-export const SCENARIOS:readonly (PlayableScenario|PlannedScenario)[]=Object.freeze([BASE_SCENARIO,MARITIME_SCENARIO]);
+export const SCENARIOS:readonly (PlayableScenario|PlannedScenario)[]=Object.freeze([BASE_SCENARIO,MARITIME_SCENARIO,{id:CROWNS_SCENARIO_ID,expansion:'knights',title:'Crowns & Knights',revision:1,playerCounts:[3,4,5,6],status:'in-development'}]);
 /** Missing scenario metadata is the original v1 base game. Never silently
  * reinterpret unknown or unavailable scenarios as the classic island. */
 export function playableScenario(id:unknown=BASE_SCENARIO_ID):PlayableScenario|undefined{
