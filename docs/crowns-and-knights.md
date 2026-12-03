@@ -1,0 +1,35 @@
+# Crowns & Knights (3.0)
+
+A separate local scenario on the classic island topology. It does not change Classic Island or Uncharted Seas saves, rules or victory targets. Combined expansion play is deferred to the Grand Campaign.
+
+## Initial design
+
+- 3–6 seats. First snake placement is a settlement plus road; the second is a city plus road. Starting city grants one basic resource per adjacent productive hex.
+- Victory: 13 points, counted from settlements, cities, longest road, metropolises and defender rewards. No classic Largest Army or classic development deck.
+- Commodities: paper from forests, cloth from pastures, coin from mountains. Cities split their production between the basic resource and corresponding commodity; fields and hills retain double basic production. Independent finite commodity bank (12 of each standard, 18 extended, provisional for balance).
+- Science, trade and politics improvements consume paper, cloth and coin respectively. Five levels per track, unlocks and one metropolis per track. Exact unlocks and ownership rules will be encoded in the city-development milestone.
+- Knights are board pieces of rank 1–3 with active/inactive status. Recruitment, activation, promotion, movement, opposing knight displacement and road blocking are engine actions.
+- Barbarian fleet approaches on a separate event die; when it arrives, compare city count to active knight strength. Defender rewards, vulnerable city downgrade and deactivation are resolved before the next action window.
+- Progress cards replace classic development cards; card identities and resource composition are private. City walls increase safe hand size. Exact card roster, effects, trade and first-invasion robber rules belong to later milestones.
+
+These are initial proposed rules and balance values, not a completed playable mode. No new scenario can be launched until its reducer, validation, bots, persistence and UI are integrated.
+
+## Implementation roadmap
+
+| Milestone | Deliverable |
+|---|---|
+| 3.0.1 | Scenario identity, independent state, initial city setup, initial score |
+| 3.0.2 | Commodity production, finite bank, exchange and city walls |
+| 3.0.3 | Knight recruitment, activation, promotion, movement and road blocking |
+| 3.0.4 | City improvements, unlocks and metropolis ownership |
+| 3.0.5 | Event die, barbarian invasion, defender points and city downgrade |
+| 3.0.6 | Progress decks, effects and mandatory action windows |
+| 3.0.7 | Unified reducer, full-match scoring and bot policy |
+| 3.0.8 | Save/resume, backup integration and scenario-specific UI |
+| 3.0.9 | Physical miniatures, animation and playable beta activation |
+
+Keep the engine pure TypeScript, randomness injectable, and the base game and maritime scenario independently playable. Use the shared New game lobby and save screen when the expansion is ready. No required backend.
+
+## 3.0.1 foundation
+
+The initial state owns commodities, city improvement levels, knights, walls, metropolises and barbarian counters. It wraps the shared base economy instead of widening every existing GameState. Its setup adapter reuses the base topology and grants, then converts each second placement into a city. The classic development deck is empty in this mode and scoring never grants Largest Army. The registry marks the scenario in development; its match reducer and production rules are not yet implemented. Regression tests exercise setup and scoring for each supported seat count.

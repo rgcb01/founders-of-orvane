@@ -107,3 +107,7 @@ The v0.9.8 physical iPhone 15 Pro Max retest passed all six requested checks (pa
 ## 2.0.1 — Expansion foundation
 
 The versioned scenario registry is shared by the engine, board factory, save identity and expansion catalog. Classic Island remains the only playable scenario. See [expansion architecture](expansions.md) for compatibility boundaries and maritime milestones.
+
+## 3.0.1 — Crowns & Knights foundation
+
+Separate scenario state, initial city placement and 13-point scoring. The expansion remains locked until its rules and interface are complete. See [Crowns & Knights design and roadmap](crowns-and-knights.md).
