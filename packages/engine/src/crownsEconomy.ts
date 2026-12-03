@@ -91,7 +91,7 @@ export function applyCrownsDiscard(state:CrownsMatchState,action:CrownsDiscardAc
  return {...next,base:{...next.base,phase:Object.keys(discards).length?'discard':state.barbarian.attacks>0?'robber':'action',development:{...b.development,discards}}};
 }
 export function crownsActionWindow(state:CrownsMatchState,id:number):boolean{
- return state.base.phase==='action'&&!state.base.offer&&!state.pendingInvasion&&!state.pendingKnightRetreat&&!state.pendingScience.length&&state.base.active===id&&!!state.seats[id];
+ return state.base.phase==='action'&&!state.base.offer&&!state.pendingInvasion&&!state.pendingKnightRetreat&&!state.pendingScience.length&&!state.progress.pendingDiscards.length&&!Object.values(state.seats).some(seat=>seat.defenderProgressRewards>0)&&state.base.active===id&&!!state.seats[id];
 }
 export function crownsTradeRate(board:Board,state:CrownsMatchState,id:number,give:CrownsCard):2|3|4{
  if(!CROWNS_CARDS.includes(give))throw Error('Unknown card');
