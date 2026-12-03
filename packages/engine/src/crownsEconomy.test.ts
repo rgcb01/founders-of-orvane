@@ -60,6 +60,6 @@ describe('Crowns economy',()=>{
   expect(crownsHandSize(rolled,id)).toBe(10);expect(rolled.base.development.discards[id]).toBe(5);
   expect(()=>applyCrownsDiscard(rolled,{kind:'crownsDiscard',playerId:id,cards:{...emptyCrownsBundle(),coin:5}})).toThrow();
   const next=applyCrownsDiscard(rolled,{kind:'crownsDiscard',playerId:id,cards:{...emptyCrownsBundle(),forest:2,paper:3}});
-  expect(crownsHandSize(next,id)).toBe(5);expect(next.base.phase).toBe('robber');totals(next);
+  expect(crownsHandSize(next,id)).toBe(5);expect(next.base.phase).toBe('action');totals(next);
  });
 });
