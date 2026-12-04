@@ -1,6 +1,7 @@
 import type {Board} from './index';
 import {BARBARIAN_DISTANCE,evaluateCrownsVictory,type CrownsEventFace,type CrownsMatchState,type InvasionReport} from './crowns';
 import {rollCrownsProduction,crownsActionWindow,crownsHand,crownsHandSize,CROWNS_CARDS,exchangeCrownsBank,type CrownsCard} from './crownsEconomy';
+import {awardEventProgress} from './crownsProgress';
 import {activeKnightStrength} from './crownsKnights';
 
 export const CROWNS_EVENT_FACES=['barbarian','barbarian','barbarian','science','trade','politics'] as const;
@@ -24,7 +25,8 @@ export function invasionCityChoices(state:CrownsMatchState,id:number):string[]{
  return state.pendingInvasion?.losers[0]===id?vulnerableCities(state,id):[];
 }
 function completeRoll(board:Board,state:CrownsMatchState,dice:[number,number]):CrownsMatchState{
- return evaluateCrownsVictory(board,rollCrownsProduction(board,{...state,pendingInvasion:null},{playerId:state.base.active,dice}));
+ const produced=rollCrownsProduction(board,{...state,pendingInvasion:null},{playerId:state.base.active,dice});
+ return evaluateCrownsVictory(board,state.lastEvent&&state.lastEvent!=='barbarian'?awardEventProgress(produced,state.lastEvent,dice[0]):produced);
 }
 function attack(board:Board,state:CrownsMatchState,dice:[number,number]):CrownsMatchState{
  const ids=state.base.players.map(p=>p.id),start=ids.indexOf(state.base.active);

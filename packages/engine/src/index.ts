@@ -140,3 +140,6 @@ export * from './crownsKnights';
 export * from './crownsCities';
 
 export * from './crownsInvasions';
+
+export * from './progressDeck';
+export * from './crownsProgress';
