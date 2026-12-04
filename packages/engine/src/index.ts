@@ -143,3 +143,8 @@ export * from './crownsInvasions';
 
 export * from './progressDeck';
 export * from './crownsProgress';
+
+export * from './crownsTrade';
+export * from './crownsMatch';
+
+export * from './crownsBot';

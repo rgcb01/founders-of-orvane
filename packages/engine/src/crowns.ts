@@ -1,6 +1,7 @@
 import type {Board,BoardSize} from './index';
 import {createSetup,applySetup,legalSettlements,legalRoads,type SetupState,type PlayerCount,type SetupAction} from './setup';
 import {startGame,type GameState} from './economy';
+import type {CrownsOffer} from './crownsTrade';
 import {createProgress,type ProgressState} from './progressDeck';
 import {awardHolder,longestRoad} from './victory';
 
@@ -56,6 +57,7 @@ export interface CrownsMatchState{
  lastInvasion:InvasionReport|null;
  pendingInvasion:PendingInvasion|null;
  progress:ProgressState;
+ offer:CrownsOffer|null;
 }
 export const BARBARIAN_DISTANCE=7;
 export function emptyCommodities():Commodities{return {paper:0,cloth:0,coin:0};}
@@ -89,7 +91,7 @@ export function startCrownsMatch(board:Board,state:CrownsSetupState,random:()=>n
   base:{...base,settlements:base.settlements.map(b=>({...b,kind:cityIds.has(b.vertexId)?'city':'settlement'})),development:{...base.development,deck:[]}},
   seats:Object.fromEntries(s.players.map(p=>[p.id,{commodities:emptyCommodities(),improvements:{science:0,trade:0,politics:0},defenderPoints:0,defenderProgressRewards:0}])),
   commodityBank:{paper:capacity,cloth:capacity,coin:capacity},lastCommodityProduction:Object.fromEntries(s.players.map(p=>[p.id,emptyCommodities()])),commodityShortages:[],knights:[],pendingKnightRetreat:null,pendingScience:[],walls:[],metropolises:[],
-  barbarian:{distance:BARBARIAN_DISTANCE,attacks:0},lastEvent:null,lastInvasion:null,pendingInvasion:null,progress:createProgress(s.players.map(p=>p.id),random)
+  barbarian:{distance:BARBARIAN_DISTANCE,attacks:0},lastEvent:null,lastInvasion:null,pendingInvasion:null,progress:createProgress(s.players.map(p=>p.id),random),offer:null
  };
  return evaluateCrownsVictory(board,match);
 }
@@ -111,6 +113,6 @@ export function evaluateCrownsVictory(board:Board,state:CrownsMatchState):Crowns
  const roadLengths=Object.fromEntries(s.players.map(p=>[p.id,crownsLongestRoad(board,state,p.id)]));
  const base={...s,awards:{roadLengths,longestRoad:awardHolder(roadLengths,5,s.awards.longestRoad),largestArmy:null}};
  const next={...state,base};
- if((base.phase==='roll'||base.phase==='action')&&!base.offer&&crownsScore(next,base.active)>=CROWNS_VICTORY_TARGET)return {...next,base:{...base,phase:'finished',winner:base.active}};
+ if((base.phase==='roll'||base.phase==='action')&&!base.offer&&!state.offer&&crownsScore(next,base.active)>=CROWNS_VICTORY_TARGET)return {...next,base:{...base,phase:'finished',winner:base.active}};
  return next;
 }
